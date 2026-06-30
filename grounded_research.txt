@@ -1,0 +1,13 @@
+Micron Technology (MU) is experiencing elevated retail trader attention today due to the announcement and shipment of its new 245TB 6600 ION data center SSD, which is being touted as the world's highest-capacity commercially available SSD. This product is designed to meet the increasing demands of AI workloads in data centers, offering significant improvements in energy efficiency and performance.
+
+Retail traders may care about this announcement because it solidifies Micron's position as a leader in the crucial AI memory and storage market. The new SSD's superior performance and power efficiency for AI workloads directly address critical needs in the rapidly expanding AI infrastructure sector, suggesting strong future growth potential for the company.
+
+Key numbers and dates from the source material include:
+*   **Announcement/Shipping Date:** June 30, 2026.
+*   **Capacity:** 245TB, making it the world's highest-capacity commercially available SSD.
+*   **Energy Efficiency:** Up to 84 times better energy efficiency for AI workloads compared to hard disk drive (HDD) based deployments.
+*   **Performance:** 8.6 times faster AI preprocessing, 3.4 times higher ingest throughput, and up to 29 times lower latency for AI workloads.
+*   **Space Reduction:** Requires 82% fewer racks to achieve the same raw storage capacity as HDD-based deployments.
+
+Source List:
+*   Stocktwits - "MU Stock Soars To New All-Time High — A New Product Is Driving The Buzz"

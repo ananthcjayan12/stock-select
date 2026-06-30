@@ -1,4 +1,7 @@
 requests>=2.32.0,<3.0.0
+yfinance>=0.2.65,<0.3.0
+google-genai>=1.24.0,<2.0.0
+python-dotenv>=1.2.0,<2.0.0
 
 # Optional only if USE_GOOGLE_TRENDS=True in selector.py.
 # pytrends>=4.9.2,<5.0.0
