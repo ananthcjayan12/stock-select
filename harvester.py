@@ -179,6 +179,7 @@ Return concise factual research only:
 2. Why retail traders may care.
 3. Key numbers or dates from the source material.
 4. Brief source list with publication names or URLs when available.
+5. Overall catalyst sentiment as the very last line of your response — write exactly one word: bullish, bearish, or mixed. No punctuation, no label, just the word on its own line.
 
 If no credible recent catalyst is found, say that clearly and summarize the
 closest relevant recent context without inventing facts.

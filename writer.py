@@ -18,7 +18,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from anthropic import Anthropic
 from dotenv import load_dotenv
@@ -27,12 +27,16 @@ from dotenv import load_dotenv
 RAW_NUMBERS_PATH = Path("raw_numbers.json")
 GROUNDED_RESEARCH_PATH = Path("grounded_research.txt")
 NARRATION_PATH = Path("narration.txt")
+ELEVENLABS_NARRATION_PATH = Path("narration_elevenlabs.txt")
 NARRATIVE_MODE_PATH = Path("narrative_mode.txt")
+TTS_CHUNKS_PATH = Path("tts_chunks.json")
 ENV_PATH = Path(".env")
 
 ANTHROPIC_MODEL = "claude-opus-4-8"
 MAX_TOKENS = 8000
 WORDS_PER_MINUTE = 150  # average spoken narration pace
+ELEVENLABS_QUALITY_CHARS = 900
+GOOGLE_SYNC_SAFE_BYTES = 4500
 
 BANNED_OUTPUT_PATTERNS = (
     "[VISUAL]",
@@ -51,6 +55,8 @@ BANNED_OUTPUT_PATTERNS = (
     "Here's the thing",
     "Make no mistake",
     "This is huge",
+    "*",
+    "•",
 )
 
 # ── Narrative mode system ─────────────────────────────────────────────────────
@@ -100,18 +106,37 @@ HOOK_STYLES: Dict[str, str] = {
 }
 
 # Keyword sets used to auto-classify narrative mode from catalyst text.
+# Includes common Gemini paraphrases so varied phrasing doesn't miss the signal.
 _BEAR_SIGNALS = frozenset({
-    "downgrade", "miss", "decline", "loss", "lawsuit", "recall", "fraud",
-    "investigation", "layoff", "bankruptcy", "cut guidance", "fell", "dropped",
-    "warning", "disappointing", "concern", "default", "short seller",
+    "downgrade", "downgraded", "price target cut", "target cut",
+    "miss", "missed", "missed estimates", "below expectations", "below consensus",
+    "decline", "declining", "revenue decline",
+    "loss", "net loss", "operating loss", "reported a loss",
+    "lawsuit", "litigation", "legal action", "antitrust", "class action",
+    "recall", "fraud", "fraudulent", "investigation", "under investigation",
+    "layoff", "layoffs", "workforce reduction", "headcount reduction", "job cuts",
+    "bankruptcy", "chapter 11", "insolvency",
+    "cut guidance", "lowered guidance", "guidance cut", "reduced outlook",
+    "fell", "fallen", "dropped", "slumped", "plunged", "tumbled",
+    "warning", "profit warning", "disappointing", "disappoints",
+    "concern", "concerns", "worried", "default", "short seller", "bearish",
 })
 _TURNAROUND_SIGNALS = frozenset({
-    "recovery", "restructuring", "turnaround", "comeback", "return to profitability",
-    "cost cuts", "pivot", "transformation", "revamp", "reinvention", "back on track",
+    "recovery", "recovering", "recovered",
+    "restructuring", "restructured", "restructure",
+    "turnaround", "turn around", "turning around",
+    "comeback", "return to profitability", "profitable again", "back to profit",
+    "cost cuts", "cost cutting", "cost reduction", "expense reduction",
+    "pivot", "pivoting", "transformation", "transforming", "revamp",
+    "reinvention", "reinventing", "back on track", "back to growth",
+    "stabilizing", "stabilized", "new ceo", "new leadership", "leadership change",
 })
 _SECTOR_WAVE_SIGNALS = frozenset({
     "sector", "industry-wide", "across the industry", "all players",
-    "macro shift", "regulation affecting", "entire market", "wave of", "landscape",
+    "macro shift", "regulation affecting", "entire market", "wave of",
+    "landscape", "entire sector", "industry trend", "broader market",
+    "competitive landscape", "market-wide", "industry disruption",
+    "regulatory change", "new regulation",
 })
 
 
@@ -119,10 +144,21 @@ def classify_narrative_mode(grounded_research: str) -> str:
     """
     Classify catalyst text into one of four narrative modes without an API call.
 
-    Keyword frequency determines the mode. When signals are ambiguous the
-    default is bull_breakout, consistent with most positive catalyst events.
+    First checks if Gemini appended an explicit sentiment word on the last line
+    (bullish / bearish / mixed) as requested in the harvester prompt. Falls back
+    to keyword frequency counting when that signal is absent.
     """
-    text = grounded_research.lower()
+    text = grounded_research.lower().strip()
+
+    # --- Gemini explicit sentiment signal (last line of research text) ---
+    last_line = text.rsplit("\n", 1)[-1].strip().rstrip(".")
+    if last_line == "bearish":
+        return "bear_pressure"
+    if last_line == "bullish":
+        return "bull_breakout"
+    # "mixed" falls through to keyword counting for a finer classification.
+
+    # --- Keyword frequency fallback ---
     bear_count = sum(1 for kw in _BEAR_SIGNALS if kw in text)
     turnaround_count = sum(1 for kw in _TURNAROUND_SIGNALS if kw in text)
     sector_count = sum(1 for kw in _SECTOR_WAVE_SIGNALS if kw in text)
@@ -208,12 +244,25 @@ Fifth, spend two to three sentences making the retail trader feel seen. Describe
 
 Sixth, close with a profound macroeconomic or business strategy lesson that leaves the viewer feeling measurably smarter than when they started.
 
+ElevenLabs v3 performance markup:
+Write the final narration with natural ElevenLabs v3 audio tags in square brackets.
+Do not limit yourself to a fixed tag list. ElevenLabs v3 supports natural-language tags, so choose the most accurate tags for the emotion, pacing, and delivery of each moment.
+Place tags immediately before the sentence or phrase they should modify.
+Start each major paragraph or major emotional shift with a useful tag so downstream ElevenLabs chunks retain performance direction.
+Keep each paragraph under 850 characters so ElevenLabs chunks can split cleanly at paragraph boundaries without adding synthetic tags later.
+Do not add tags mechanically. Use them because they improve the performance.
+Tags must precede a complete sentence of at least ten words. Never attach a performance tag to a standalone fragment, repeated word, or phrase shorter than ten words — this causes audio glitches in ElevenLabs rendering.
+Prefer emotional, pacing, and delivery tags over sound effects. Do not use music cues, visual cues, camera directions, or scene directions.
+Use pause, whisper, breath, intensity, and emotion tags only where a real narrator would perform them.
+
 Critical output constraints:
-Return 100 percent pure spoken narration prose only.
+Return 100 percent spoken narration prose only, with ElevenLabs v3 audio tags embedded inline.
 Do not include structural labels, text markers, scene directions, markdown headers, bullets, or numbered lists.
 Do not include strings such as [VISUAL], [AUDIO], Intro:, Presenter:, Narration:, or any production cue.
 Do not use markdown formatting. No asterisks, bullet points, or section titles.
 Every sentence must read as natural, fluid spoken prose.
+Write dates, percentages, ratios, and large numbers in a way that sounds natural when spoken by a text to speech engine.
+Avoid slash notation, ticker-table language, stock-screen abbreviations, and dense punctuation that would make synthetic narration sound robotic.
 Do not use the phrases: Buckle up, Let's dive in, In conclusion, Tapestry, Furthermore, Delve, Game-changer, At the end of the day, Here's the thing, Make no mistake, In today's video, This is huge.
 """.strip()
 
@@ -240,6 +289,63 @@ Now write the finished spoken narration as one continuous documentary script in 
 
 # ── Anthropic call ────────────────────────────────────────────────────────────
 
+def validate_narration_text(text: str) -> str:
+    """
+    Catch formatting violations and missing performance tags before the TTS handoff.
+
+    The model is instructed not to emit banned tokens and to include ElevenLabs
+    tags; these guards prevent bad responses from entering the voice pipeline.
+    """
+    for pattern in BANNED_OUTPUT_PATTERNS:
+        if pattern in text:
+            logging.critical("Narration contains banned formatting marker: %s", pattern)
+            sys.exit(1)
+
+    # Require at least 6 ElevenLabs performance tags for a 7-9 min script.
+    tag_matches = re.findall(r"\[[a-zA-Z][^\]]{2,60}\]", text)
+    if len(tag_matches) < 6:
+        logging.critical(
+            "Narration has only %d ElevenLabs tags (expected >=6). "
+            "Claude may have dropped performance markup. Review before TTS.",
+            len(tag_matches),
+        )
+        sys.exit(1)
+
+    return normalize_for_elevenlabs(text)
+
+
+def normalize_for_elevenlabs(text: str) -> str:
+    """Normalize master narration while preserving ElevenLabs tags and em-dash pacing."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    # Preserve em-dashes: ElevenLabs v3 treats them as natural pause cues.
+    normalized = normalized.replace("\u201c", '"').replace("\u201d", '"')
+    normalized = normalized.replace("\u2018", "'").replace("\u2019", "'")
+    normalized = re.sub(r"[ \t]+", " ", normalized)
+    normalized = re.sub(r"\n{3,}", "\n\n", normalized)
+    return normalized.strip()
+
+
+def normalize_for_plain_tts(text: str) -> str:
+    """Normalize text for plain TTS engines (Google etc.) that misread em-dashes."""
+    normalized = normalize_for_elevenlabs(text)
+    normalized = normalized.replace("\u2014", ", ").replace("\u2013", ", ")
+    normalized = normalized.replace("\u2212", ", ")  # minus sign
+    normalized = re.sub(r" , ", ", ", normalized)
+    normalized = re.sub(r"\s+([,.;:!?])", r"\1", normalized)
+    normalized = re.sub(r"([,.;:!?])(?=[^\s\"'])", r"\1 ", normalized)
+    return normalized.strip()
+
+
+# Backward-compatible alias so any external callers keep working.
+normalize_for_tts = normalize_for_plain_tts
+
+
+def strip_elevenlabs_tags(text: str) -> str:
+    """Remove ElevenLabs v3 audio tags and normalize for plain TTS engines."""
+    stripped = re.sub(r"\[[^\]]+\]\s*", "", text)
+    return normalize_for_plain_tts(stripped)
+
+
 def extract_message_text(message: Any) -> str:
     """Extract text from Anthropic's structured message response."""
     parts = []
@@ -253,21 +359,6 @@ def extract_message_text(message: Any) -> str:
         sys.exit(1)
 
     return text
-
-
-def validate_narration_text(text: str) -> str:
-    """
-    Catch obvious formatting violations before writing the TTS handoff.
-
-    The model is instructed not to emit these tokens; this guard prevents a bad
-    response from quietly entering the downstream voice pipeline.
-    """
-    for pattern in BANNED_OUTPUT_PATTERNS:
-        if pattern in text:
-            logging.critical("Narration contains banned formatting marker: %s", pattern)
-            sys.exit(1)
-
-    return text.strip()
 
 
 def generate_narration(
@@ -309,6 +400,148 @@ def write_narration(text: str, path: Path = NARRATION_PATH) -> None:
         sys.exit(1)
 
     logging.info("Safely wrote narration to %s", path)
+
+
+def write_elevenlabs_narration(text: str, path: Path = ELEVENLABS_NARRATION_PATH) -> None:
+    """Overwrite the ElevenLabs v3 narration handoff with inline audio tags."""
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        logging.critical("Could not write ElevenLabs narration file %s: %s", path, exc)
+        sys.exit(1)
+
+    logging.info("Safely wrote ElevenLabs v3 narration to %s", path)
+
+
+def _sentences(text: str) -> List[str]:
+    """Split text into sentence-like units while preserving readable prose."""
+    paragraphs = [paragraph.strip() for paragraph in text.split("\n\n") if paragraph.strip()]
+    units: List[str] = []
+    for paragraph in paragraphs:
+        units.extend(
+            sentence.strip()
+            for sentence in re.split(r"(?<=[.!?])\s+", paragraph)
+            if sentence.strip()
+        )
+    return units
+
+
+def _chunk_by_chars(text: str, max_chars: int) -> List[str]:
+    """Create sentence-aware chunks constrained by character count."""
+    chunks: List[str] = []
+    current = ""
+
+    for sentence in _sentences(text):
+        candidate = f"{current} {sentence}".strip() if current else sentence
+        if len(candidate) <= max_chars:
+            current = candidate
+            continue
+
+        if current:
+            chunks.append(current)
+        current = sentence
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+def _chunk_paragraphs_by_chars(text: str, max_chars: int) -> List[str]:
+    """Create chunks from whole paragraphs so Claude-authored tags stay intact."""
+    chunks: List[str] = []
+    current = ""
+
+    for paragraph in [item.strip() for item in text.split("\n\n") if item.strip()]:
+        candidate = f"{current}\n\n{paragraph}".strip() if current else paragraph
+        if len(candidate) <= max_chars:
+            current = candidate
+            continue
+
+        if current:
+            chunks.append(current)
+            current = ""
+
+        if len(paragraph) <= max_chars:
+            current = paragraph
+        else:
+            chunks.extend(_chunk_by_chars(paragraph, max_chars))
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+def _chunk_by_bytes(text: str, max_bytes: int) -> List[str]:
+    """Create sentence-aware chunks constrained by UTF-8 byte count."""
+    chunks: List[str] = []
+    current = ""
+
+    for sentence in _sentences(text):
+        candidate = f"{current} {sentence}".strip() if current else sentence
+        if len(candidate.encode("utf-8")) <= max_bytes:
+            current = candidate
+            continue
+
+        if current:
+            chunks.append(current)
+        current = sentence
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+def _chunk_records(chunks: List[str]) -> List[Dict[str, Any]]:
+    """Attach stable metadata to each TTS chunk."""
+    return [
+        {
+            "index": index,
+            "text": chunk,
+            "characters": len(chunk),
+            "utf8_bytes": len(chunk.encode("utf-8")),
+        }
+        for index, chunk in enumerate(chunks, start=1)
+    ]
+
+
+def write_tts_chunks(text: str, path: Path = TTS_CHUNKS_PATH) -> None:
+    """
+    Write provider-safe TTS chunks.
+
+    ElevenLabs docs recommend short 800-900 character generations for the most
+    consistent accent and delivery. Google Cloud synchronous TTS has a 5,000 byte
+    content limit, so we stay below it with a 4,500 byte safety margin.
+    """
+    plain_text = strip_elevenlabs_tags(text)
+    elevenlabs_chunks = _chunk_paragraphs_by_chars(text, ELEVENLABS_QUALITY_CHARS)
+    payload = {
+        "elevenlabs_master_file": str(ELEVENLABS_NARRATION_PATH),
+        "plain_tts_master_file": str(NARRATION_PATH),
+        "elevenlabs_quality_chunks": {
+            "max_characters": ELEVENLABS_QUALITY_CHARS,
+            "chunks": _chunk_records(elevenlabs_chunks),
+        },
+        "google_cloud_sync_chunks": {
+            "max_utf8_bytes": GOOGLE_SYNC_SAFE_BYTES,
+            "chunks": _chunk_records(_chunk_by_bytes(plain_text, GOOGLE_SYNC_SAFE_BYTES)),
+        },
+    }
+
+    try:
+        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    except OSError as exc:
+        logging.critical("Could not write TTS chunks file %s: %s", path, exc)
+        sys.exit(1)
+
+    logging.info(
+        "Safely wrote TTS chunks to %s (%d ElevenLabs chunks, %d Google chunks)",
+        path,
+        len(payload["elevenlabs_quality_chunks"]["chunks"]),
+        len(payload["google_cloud_sync_chunks"]["chunks"]),
+    )
 
 
 def write_narrative_mode(mode: str, path: Path = NARRATIVE_MODE_PATH) -> None:
@@ -360,11 +593,16 @@ def main() -> int:
     narration = generate_narration(raw_numbers, grounded_research, mode)
 
     logging.info("Phase 4: writing narration handoff")
-    write_narration(narration)
-    estimate_duration(narration)
+    plain_narration = strip_elevenlabs_tags(narration)
+    write_elevenlabs_narration(narration)
+    write_narration(plain_narration)
+    write_tts_chunks(narration)
+    estimate_duration(plain_narration)
 
     print(f"Narrative mode: {mode}")
+    print(f"ElevenLabs narration written: {ELEVENLABS_NARRATION_PATH}")
     print(f"Narration written: {NARRATION_PATH}")
+    print(f"TTS chunks written: {TTS_CHUNKS_PATH}")
     return 0
 
 

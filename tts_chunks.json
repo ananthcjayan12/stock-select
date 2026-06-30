@@ -1,0 +1,104 @@
+{
+  "elevenlabs_master_file": "narration_elevenlabs.txt",
+  "plain_tts_master_file": "narration.txt",
+  "elevenlabs_quality_chunks": {
+    "max_characters": 900,
+    "chunks": [
+      {
+        "index": 1,
+        "text": "[ominous, slow] Picture a company sitting on the single greatest earnings beat of its life, riding the most powerful technological wave in a generation, and yet finding itself standing inside a courtroom shadow it cannot escape. That is the strange and dangerous position Micron Technology occupies right now. Six days after delivering numbers that left Wall Street breathless, a civil antitrust lawsuit landed on its desk, accusing it and two of its biggest rivals of coordinating memory production cuts to manipulate prices. [tense] The crack in the foundation is not the demand. The crack is the suspicion of how this entire fortune was built.",
+        "characters": 646,
+        "utf8_bytes": 646
+      },
+      {
+        "index": 2,
+        "text": "[measured, explanatory] To understand why this matters, you have to understand the brutal arithmetic of the memory chip industry. For decades, memory was treated as a commodity, the rice and salt of computing. When demand surged, every player flooded the market with supply, prices collapsed, and the entire industry bled red ink in unison. Memory makers learned a painful lesson across boom and bust cycles. Profitability did not come from making more chips. It came from discipline, from restraint, from carefully managing how much capacity entered the world. [knowing] And here lies the hidden vulnerability that everyone admired and no one questioned. Three companies, Micron, Samsung, and SK Hynix, control the overwhelming majority of the global memory market. When supply tightens and prices climb, regulators eventually ask the most uncomfortable question of all.",
+        "characters": 871,
+        "utf8_bytes": 871
+      },
+      {
+        "index": 3,
+        "text": "Did the market do that, or did the players?",
+        "characters": 43,
+        "utf8_bytes": 43
+      },
+      {
+        "index": 4,
+        "text": "[building intensity] On June twenty-fourth, twenty twenty-six, Micron answered its critics with a thunderclap. Fiscal third-quarter revenue arrived at forty-one point four six billion dollars, demolishing the thirty-five point eight five billion analysts had penciled in. Adjusted earnings hit twenty-five dollars and eleven cents per share against an estimate of twenty dollars and eighty-three cents. [amazed] And then came the guidance that genuinely stunned the room. For the next quarter, management projected revenue between forty-nine and fifty-one billion dollars, when the street had expected just forty-three point five eight billion. They guided earnings of thirty to thirty-two dollars per share against an estimate near twenty-five dollars and seventy-two cents. This was not a beat.",
+        "characters": 796,
+        "utf8_bytes": 796
+      },
+      {
+        "index": 5,
+        "text": "This was a company telling the world that the artificial intelligence buildout had turned its memory chips into liquid gold.",
+        "characters": 124,
+        "utf8_bytes": 124
+      },
+      {
+        "index": 6,
+        "text": "[serious, slowing] But notice what the bears noticed. That extraordinary pricing power did not arrive in a vacuum. Just six days later, on June thirtieth, the lawsuit hit, alleging the three memory giants coordinated to cut production. [whisper] And suddenly those gorgeous margins start to read like evidence. When your operating margin sits at roughly eighty percent and your profit margin reaches nearly fifty-six percent in an industry historically defined by ruinous price wars, prosecutors and plaintiffs do not see genius. They see a question that needs answering.",
+        "characters": 571,
+        "utf8_bytes": 571
+      },
+      {
+        "index": 7,
+        "text": "[analytical] Now weave the valuation into this courtroom drama, because the numbers tell a story of a market torn in two. Micron carries a market capitalization of roughly one point three trillion dollars. The stock trades near eleven hundred fifty dollars, just eight percent below its fifty-two-week high of twelve hundred fifty-five. Yet remember where this journey began. The fifty-two-week low was one hundred and three dollars. [astonished] This stock has risen more than tenfold inside a single year. That is not the calm ascent of a stable business. That is a vertical climb fueled by a single, all-consuming narrative.",
+        "characters": 627,
+        "utf8_bytes": 627
+      },
+      {
+        "index": 8,
+        "text": "[pointed] And the price-to-earnings ratios expose the central conflict. On a trailing basis, the stock trades at roughly twenty-six times earnings, which sounds expensive. But on a forward basis, it trades at under eight times earnings. [tense] Think carefully about what that gap is screaming. The market is pricing in the explosive forward guidance, betting that thirty-dollar quarters become the new normal. The forward multiple is cheap only if you believe the boom is permanent and the pricing power is durable. The lawsuit attacks that exact assumption at its root.",
+        "characters": 571,
+        "utf8_bytes": 571
+      },
+      {
+        "index": 9,
+        "text": "[steady] The return on equity reads at a staggering sixty-six percent, a figure that would normally signal a flawless capital machine. Revenue grew around three and a half percent. Free cash flow stood near seven point six billion dollars. But the warning light sits in the debt-to-equity figure of six point three three, an unusually heavy load. [cautious] Memory manufacturing devours capital. Fabrication plants cost tens of billions, and that debt only works as long as the pricing stays elevated. If a legal ruling, a settlement, or regulatory pressure forces supply discipline to unwind, the same leverage that amplifies profit can amplify pain just as violently.",
+        "characters": 669,
+        "utf8_bytes": 669
+      },
+      {
+        "index": 10,
+        "text": "[empathetic, intimate] And I know exactly what many of you are feeling as you watch this ticker. You see a stock that went from one hundred dollars to over eleven hundred, and a fresh analyst price target of two thousand dollars from Cantor Fitzgerald, and something in your chest tightens. [whisper] You missed the first ten times. You cannot bear to miss the next double. You keep refreshing the chart, telling yourself the AI story is unstoppable, while a quieter voice asks whether you are buying the future or buying the very top of a cycle that has always, eventually, broken.",
+        "characters": 582,
+        "utf8_bytes": 582
+      },
+      {
+        "index": 11,
+        "text": "[reflective] So sit with the tension honestly. Eighty-one percent of this company is held by institutions, the so-called smart money, and short interest sits at only three point six nine percent of float. The professionals are not betting against it. Yet the lawsuit introduces a risk that no spreadsheet can fully model, because legal and reputational damage does not show up in next quarter's guidance. It shows up later, slowly, in fines, in forced behavior, in the erosion of the very pricing discipline that made these margins possible.",
+        "characters": 541,
+        "utf8_bytes": 541
+      },
+      {
+        "index": 12,
+        "text": "[teaching, deliberate] And this is the lesson that outlasts any single ticker. In any industry dominated by just a handful of players, the line between rational discipline and unlawful collusion is razor thin, and it is drawn not by the companies but by the courts. Extraordinary margins in a commodity business are always a clue. They tell you that someone, somewhere, has found a way to escape the ordinary brutality of competition. The investor's job is to ask the dangerous question that the soaring stock price tries to drown out. [slow, weighty] Is this profit the reward for genuine innovation and irreplaceable demand, or is it the temporary fruit of a structure that regulators may one day decide was never fair to begin with?",
+        "characters": 735,
+        "utf8_bytes": 735
+      },
+      {
+        "index": 13,
+        "text": "[final, sober] Micron may well power the entire age of artificial intelligence. The demand appears real, the technology essential, the guidance breathtaking. But greatness and fragility can occupy the same balance sheet. The genius that produced eighty percent operating margins is now the exact thing standing trial. And how this company survives that contradiction, with trillion-dollar valuation and six-times leverage hanging in the balance, is the question that should keep every serious investor awake long after the earnings euphoria fades.",
+        "characters": 547,
+        "utf8_bytes": 547
+      }
+    ]
+  },
+  "google_cloud_sync_chunks": {
+    "max_utf8_bytes": 4500,
+    "chunks": [
+      {
+        "index": 1,
+        "text": "Picture a company sitting on the single greatest earnings beat of its life, riding the most powerful technological wave in a generation, and yet finding itself standing inside a courtroom shadow it cannot escape. That is the strange and dangerous position Micron Technology occupies right now. Six days after delivering numbers that left Wall Street breathless, a civil antitrust lawsuit landed on its desk, accusing it and two of its biggest rivals of coordinating memory production cuts to manipulate prices. The crack in the foundation is not the demand. The crack is the suspicion of how this entire fortune was built. To understand why this matters, you have to understand the brutal arithmetic of the memory chip industry. For decades, memory was treated as a commodity, the rice and salt of computing. When demand surged, every player flooded the market with supply, prices collapsed, and the entire industry bled red ink in unison. Memory makers learned a painful lesson across boom and bust cycles. Profitability did not come from making more chips. It came from discipline, from restraint, from carefully managing how much capacity entered the world. And here lies the hidden vulnerability that everyone admired and no one questioned. Three companies, Micron, Samsung, and SK Hynix, control the overwhelming majority of the global memory market. When supply tightens and prices climb, regulators eventually ask the most uncomfortable question of all. Did the market do that, or did the players? On June twenty-fourth, twenty twenty-six, Micron answered its critics with a thunderclap. Fiscal third-quarter revenue arrived at forty-one point four six billion dollars, demolishing the thirty-five point eight five billion analysts had penciled in. Adjusted earnings hit twenty-five dollars and eleven cents per share against an estimate of twenty dollars and eighty-three cents. And then came the guidance that genuinely stunned the room. For the next quarter, management projected revenue between forty-nine and fifty-one billion dollars, when the street had expected just forty-three point five eight billion. They guided earnings of thirty to thirty-two dollars per share against an estimate near twenty-five dollars and seventy-two cents. This was not a beat. This was a company telling the world that the artificial intelligence buildout had turned its memory chips into liquid gold. But notice what the bears noticed. That extraordinary pricing power did not arrive in a vacuum. Just six days later, on June thirtieth, the lawsuit hit, alleging the three memory giants coordinated to cut production. And suddenly those gorgeous margins start to read like evidence. When your operating margin sits at roughly eighty percent and your profit margin reaches nearly fifty-six percent in an industry historically defined by ruinous price wars, prosecutors and plaintiffs do not see genius. They see a question that needs answering. Now weave the valuation into this courtroom drama, because the numbers tell a story of a market torn in two. Micron carries a market capitalization of roughly one point three trillion dollars. The stock trades near eleven hundred fifty dollars, just eight percent below its fifty-two-week high of twelve hundred fifty-five. Yet remember where this journey began. The fifty-two-week low was one hundred and three dollars. This stock has risen more than tenfold inside a single year. That is not the calm ascent of a stable business. That is a vertical climb fueled by a single, all-consuming narrative. And the price-to-earnings ratios expose the central conflict. On a trailing basis, the stock trades at roughly twenty-six times earnings, which sounds expensive. But on a forward basis, it trades at under eight times earnings. Think carefully about what that gap is screaming. The market is pricing in the explosive forward guidance, betting that thirty-dollar quarters become the new normal. The forward multiple is cheap only if you believe the boom is permanent and the pricing power is durable. The lawsuit attacks that exact assumption at its root. The return on equity reads at a staggering sixty-six percent, a figure that would normally signal a flawless capital machine. Revenue grew around three and a half percent. Free cash flow stood near seven point six billion dollars. But the warning light sits in the debt-to-equity figure of six point three three, an unusually heavy load. Memory manufacturing devours capital.",
+        "characters": 4471,
+        "utf8_bytes": 4471
+      },
+      {
+        "index": 2,
+        "text": "Fabrication plants cost tens of billions, and that debt only works as long as the pricing stays elevated. If a legal ruling, a settlement, or regulatory pressure forces supply discipline to unwind, the same leverage that amplifies profit can amplify pain just as violently. And I know exactly what many of you are feeling as you watch this ticker. You see a stock that went from one hundred dollars to over eleven hundred, and a fresh analyst price target of two thousand dollars from Cantor Fitzgerald, and something in your chest tightens. You missed the first ten times. You cannot bear to miss the next double. You keep refreshing the chart, telling yourself the AI story is unstoppable, while a quieter voice asks whether you are buying the future or buying the very top of a cycle that has always, eventually, broken. So sit with the tension honestly. Eighty-one percent of this company is held by institutions, the so-called smart money, and short interest sits at only three point six nine percent of float. The professionals are not betting against it. Yet the lawsuit introduces a risk that no spreadsheet can fully model, because legal and reputational damage does not show up in next quarter's guidance. It shows up later, slowly, in fines, in forced behavior, in the erosion of the very pricing discipline that made these margins possible. And this is the lesson that outlasts any single ticker. In any industry dominated by just a handful of players, the line between rational discipline and unlawful collusion is razor thin, and it is drawn not by the companies but by the courts. Extraordinary margins in a commodity business are always a clue. They tell you that someone, somewhere, has found a way to escape the ordinary brutality of competition. The investor's job is to ask the dangerous question that the soaring stock price tries to drown out. Is this profit the reward for genuine innovation and irreplaceable demand, or is it the temporary fruit of a structure that regulators may one day decide was never fair to begin with? Micron may well power the entire age of artificial intelligence. The demand appears real, the technology essential, the guidance breathtaking. But greatness and fragility can occupy the same balance sheet. The genius that produced eighty percent operating margins is now the exact thing standing trial. And how this company survives that contradiction, with trillion-dollar valuation and six-times leverage hanging in the balance, is the question that should keep every serious investor awake long after the earnings euphoria fades.",
+        "characters": 2582,
+        "utf8_bytes": 2582
+      }
+    ]
+  }
+}
