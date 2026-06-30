@@ -32,6 +32,7 @@ warnings.filterwarnings("ignore", message="Timestamp.utcnow is deprecated.*")
 TARGET_PATH = Path("current_target.txt")
 RAW_NUMBERS_PATH = Path("raw_numbers.json")
 GROUNDED_RESEARCH_PATH = Path("grounded_research.txt")
+ENV_PATH = Path(".env")
 
 TICKER_RE = re.compile(r"^[A-Z]{1,5}$")
 YFINANCE_TIMEOUT_SECONDS = 20
@@ -104,16 +105,41 @@ def fetch_yahoo_fundamentals(ticker: str) -> Dict[str, Any]:
 
     fields = {
         "ticker": ticker,
+        # Valuation
         "marketCap": info.get("marketCap"),
         "trailingPE": info.get("trailingPE"),
         "forwardPE": info.get("forwardPE"),
+        "trailingEps": info.get("trailingEps"),
+        # Profitability
         "profitMargins": info.get("profitMargins"),
         "operatingMargins": info.get("operatingMargins"),
         "returnOnEquity": info.get("returnOnEquity"),
+        # Revenue & cash
         "totalRevenue": info.get("totalRevenue"),
+        "revenueGrowth": info.get("revenueGrowth"),
+        "freeCashflow": info.get("freeCashflow"),
+        # Balance sheet risk
+        "debtToEquity": info.get("debtToEquity"),
+        # Price context
+        "currentPrice": info.get("currentPrice") or info.get("regularMarketPrice"),
+        "fiftyTwoWeekHigh": info.get("fiftyTwoWeekHigh"),
+        "fiftyTwoWeekLow": info.get("fiftyTwoWeekLow"),
+        # Smart-money signals
+        "shortPercentOfFloat": info.get("shortPercentOfFloat"),
+        "heldPercentInstitutions": info.get("heldPercentInstitutions"),
     }
 
-    return {key: _json_safe(value) for key, value in fields.items()}
+    safe = {key: _json_safe(value) for key, value in fields.items()}
+
+    # Derived: how close is the stock to its 52-week high?
+    current = safe.get("currentPrice")
+    high = safe.get("fiftyTwoWeekHigh")
+    if current and high and high > 0:
+        safe["pricePct52wHigh"] = round((current / high) * 100, 1)
+    else:
+        safe["pricePct52wHigh"] = None
+
+    return safe
 
 
 def write_raw_numbers(raw_numbers: Dict[str, Any], path: Path = RAW_NUMBERS_PATH) -> None:
@@ -204,7 +230,7 @@ def write_grounded_research(research_text: str, path: Path = GROUNDED_RESEARCH_P
 def main() -> int:
     """Run Microapp 2 end to end."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    load_dotenv()
+    load_dotenv(dotenv_path=ENV_PATH)
 
     ticker = read_target()
     logging.info("Harvesting research context for %s", ticker)

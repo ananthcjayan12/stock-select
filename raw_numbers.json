@@ -1,10 +1,20 @@
 {
     "ticker": "MU",
-    "marketCap": 1301552300032,
-    "trailingPE": 26.067295,
-    "forwardPE": 7.7014637,
+    "marketCap": 1305962479616,
+    "trailingPE": 26.15562,
+    "forwardPE": 7.7275596,
+    "trailingEps": 44.21,
     "profitMargins": 0.55906,
     "operatingMargins": 0.80370003,
     "returnOnEquity": 0.66638,
-    "totalRevenue": 90273996800
+    "totalRevenue": 90273996800,
+    "revenueGrowth": 3.457,
+    "freeCashflow": 7639499776,
+    "debtToEquity": 6.33,
+    "currentPrice": 1156.34,
+    "fiftyTwoWeekHigh": 1255.0,
+    "fiftyTwoWeekLow": 103.38,
+    "shortPercentOfFloat": 0.0369,
+    "heldPercentInstitutions": 0.81528,
+    "pricePct52wHigh": 92.1
 }

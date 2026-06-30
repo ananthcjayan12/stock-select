@@ -75,10 +75,16 @@ def initialize_db(db_path: Path = DB_PATH) -> None:
             """
             CREATE TABLE IF NOT EXISTS video_history (
                 ticker TEXT UNIQUE,
-                published_date TEXT
+                published_date TEXT,
+                narrative_mode TEXT
             )
             """
         )
+        # Add narrative_mode to existing databases created before this column existed.
+        try:
+            conn.execute("ALTER TABLE video_history ADD COLUMN narrative_mode TEXT")
+        except Exception:
+            pass  # Column already present — safe to ignore.
         conn.commit()
 
 
