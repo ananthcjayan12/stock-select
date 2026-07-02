@@ -240,9 +240,13 @@ Third, introduce today's real-time catalyst news as the critical inflection poin
 
 Fourth, weave the valuation and fundamentals into the story as plot elements, never as a list. Explain market capitalization, P/E ratios, margins, return on equity, revenue growth, free cash flow, and debt as clues in the business case study. If a 52-week high or price percentage is available, use it to frame where the stock stands relative to its potential or its risk.
 
-Fifth, spend two to three sentences making the retail trader feel seen. Describe the exact emotion, mental picture, or fear of missing out they feel right now watching this ticker move. Weave this in naturally — do not break the narration tone.
+Number rule — before introducing any specific figure, write one to two sentences that establish why a person who has never bought a stock should feel something about it. What human reality does this number represent? What does it mean for jobs, prices, competition, or power? Only after that emotional setup should the figure appear. Never drop a raw number into narration without first creating that emotional context.
 
-Sixth, close with a profound macroeconomic or business strategy lesson that leaves the viewer feeling measurably smarter than when they started.
+Analogy rule — whenever you explain how an industry or financial mechanism works, anchor it first with a single concrete everyday analogy drawn from ordinary life — a farmer managing a harvest, a restaurant controlling its menu prices, a landlord deciding how many apartments to rent out. The viewer must understand the human logic before they hear the financial terminology. One sharp analogy is worth ten accurate sentences of jargon.
+
+Fifth, make the retail investor feel seen at least three separate times across the script — not just once. Each time, tie the emotional check-in directly to the plot beat happening in that exact moment of the story. The first touch should acknowledge the feeling of watching this opportunity from the outside. The second should surface the specific fear or greed this catalyst triggers. The third should be the honest voice that asks the question the viewer is afraid to ask themselves. Do not cluster these together — spread them across the arc so the viewer feels accompanied throughout the entire journey, not just at one moment.
+
+Sixth, close with a profound macroeconomic or business strategy lesson that leaves the viewer feeling measurably smarter than when they started. After the big lesson, add one final grounding sentence that translates it into a concrete, practical thing the viewer can watch for — a specific signal, a metric, or an event that will tell them whether the thesis is playing out or breaking down. Do not give financial advice. Give them a lens.
 
 ElevenLabs v3 performance markup:
 Write the final narration with natural ElevenLabs v3 audio tags in square brackets.
