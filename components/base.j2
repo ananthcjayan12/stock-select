@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"
+  data-composition-id="{{ layer }}"
+  data-width="{{ project.width }}"
+  data-height="{{ project.height }}"
+  data-duration="{{ project.duration }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width={{ project.width }},height={{ project.height }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg: {{ brand.bg_dark | default('#111111') }};
+      --color-primary: {{ brand.primary | default('#FFD700') }};
+      --color-accent: {{ brand.accent | default('#FF4136') }};
+      --color-text: {{ brand.text | default('#f5f5f5') }};
+      --color-muted: {{ brand.muted | default('#aaaaaa') }};
+      --font-headline: 'Barlow Condensed', 'Impact', 'Arial Narrow', sans-serif;
+      --font-body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+      --radius-card: 3px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: {{ project.width }}px;
+      height: {{ project.height }}px;
+      overflow: hidden;
+      background: {% if opaque %}var(--color-bg){% else %}transparent{% endif %};
+      font-family: var(--font-body);
+      color: var(--color-text);
+    }
+    .layer-root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .scene { pointer-events: none; }
+    .background-scene { visibility: hidden; }
+    .vox-background { position: absolute; inset: 0; background: var(--color-bg); }
+    .vox-paper-texture { position: absolute; inset: 0; background-size: cover; mix-blend-mode: overlay; }
+    .archival-photo {
+      position: absolute;
+      left: -5%;
+      top: -5%;
+      width: 110%;
+      height: 110%;
+      object-fit: cover;
+      transform-origin: center center;
+      will-change: transform;
+    }
+    /* Vox-style scrim: heavy at bottom where text lives, lighter at top */
+    .bg-readable-gradient {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.08) 0%,
+        rgba(0,0,0,0.18) 45%,
+        rgba(0,0,0,0.72) 72%,
+        rgba(0,0,0,0.91) 100%
+      );
+    }
+    .scene-item {
+      position: absolute;
+      opacity: 0;
+      transform: translateY(20px);
+      will-change: opacity, transform;
+    }
+
+    /* ── Vox Headline: uppercase, condensed, heavy ── */
+    .vox_headline, .vox-headline {
+      font-family: var(--font-headline);
+      font-size: 82px;
+      font-weight: 900;
+      line-height: 1.0;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      color: var(--color-text);
+      text-shadow: 0 3px 18px rgba(0,0,0,0.75), 0 1px 4px rgba(0,0,0,0.9);
+    }
+
+    /* ── Vox Caption: smaller, mixed-case ── */
+    .vox_caption, .vox-caption {
+      font-family: var(--font-body);
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.38;
+      color: var(--color-text);
+      text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+    }
+
+    /* ── Accent bar: sits above headline, animates left → right ── */
+    .vox-highlight {
+      display: block;
+      width: 0;
+      height: 8px;
+      margin-bottom: 16px;
+      background: var(--color-primary);
+      border-radius: 1px;
+    }
+
+    /* ── Stat card: dark glass panel, primary border ── */
+    .vox-stat-card {
+      min-width: 300px;
+      padding: 28px 40px;
+      background: rgba(0,0,0,0.82);
+      border-left: 5px solid var(--color-primary);
+      border-radius: var(--radius-card);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.55);
+    }
+    .vox-stat-card .label {
+      margin-bottom: 10px;
+      color: var(--color-primary);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+    .vox-stat-card .value {
+      font-family: var(--font-headline);
+      font-size: 84px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+    }
+
+    /* ── Data grid ── */
+    .vox-data-grid {
+      border-collapse: collapse;
+      font-size: 26px;
+      background: rgba(0,0,0,0.78);
+      border-left: 5px solid var(--color-primary);
+    }
+    .vox-data-grid th, .vox-data-grid td {
+      padding: 12px 28px;
+      text-align: right;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+    }
+    .vox-data-grid th {
+      color: var(--color-primary);
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    /* ── Axis chart ── */
+    .vox-axis-chart {
+      padding: 24px;
+      background: rgba(0,0,0,0.78);
+      border-left: 5px solid var(--color-primary);
+      border-radius: var(--radius-card);
+    }
+    .vox-axis-chart .title {
+      margin-bottom: 14px;
+      color: var(--color-primary);
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+    .vox-axis-chart rect { fill: var(--color-primary); }
+    .vox-axis-chart text { fill: var(--color-muted); font-size: 13px; }
+
+    /* ── Lower third: left-anchored name plate ── */
+    .vox-lower-third {
+      left: 0 !important;
+      bottom: 72px;
+      top: auto !important;
+      display: flex;
+      align-items: stretch;
+      transform: translateY(110px);
+    }
+    .vox-lower-third .accent {
+      width: 7px;
+      background: var(--color-primary);
+      flex-shrink: 0;
+    }
+    .vox-lower-third .copy {
+      padding: 16px 28px;
+      background: rgba(0,0,0,0.88);
+    }
+    .vox-lower-third strong {
+      display: block;
+      font-family: var(--font-headline);
+      font-size: 30px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .vox-lower-third span {
+      display: block;
+      margin-top: 3px;
+      font-family: var(--font-body);
+      color: var(--color-muted);
+      font-size: 16px;
+      font-weight: 500;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+</head>
+<body>
+  <main class="layer-root layer-{{ layer }}">
+    <div class="clip timing-sentinel" data-start="0" data-duration="{{ project.duration }}" style="position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;"></div>
+    {{ body | safe }}
+  </main>
+  <script>
+    const duration = {{ project.duration }};
+    window.__timelines = window.__timelines || {};
+    const hfTimeline = gsap.timeline({ paused: true });
+    hfTimeline.to('.timing-sentinel', { opacity: 0, duration: duration }, 0);
+
+    /* ── Background scenes with Ken-Burns-style zoom/pan ── */
+    document.querySelectorAll('.background-scene').forEach((scene) => {
+      const start = Number(scene.dataset.start || 0);
+      const hold = Number(scene.dataset.duration || duration);
+      gsap.set(scene, { autoAlpha: 0 });
+      hfTimeline.to(scene, { autoAlpha: 1, duration: 0.08 }, start);
+      hfTimeline.to(scene, { autoAlpha: 0, duration: 0.08 }, start + hold);
+      const photo = scene.querySelector('.archival-photo');
+      if (photo) {
+        if (photo.classList.contains('slow_pan_left')) {
+          hfTimeline.fromTo(photo, { x: '6%', scale: 1.06 }, { x: '-2%', scale: 1.0, duration: hold, ease: 'none' }, start);
+        } else if (photo.classList.contains('slow_pan_right')) {
+          hfTimeline.fromTo(photo, { x: '-6%', scale: 1.06 }, { x: '2%', scale: 1.0, duration: hold, ease: 'none' }, start);
+        } else {
+          /* slow_push = slow zoom out (Ken Burns) */
+          hfTimeline.fromTo(photo, { scale: 1.10 }, { scale: 1.0, duration: hold, ease: 'none' }, start);
+        }
+      }
+    });
+
+    /* ── Scene items: slide-up reveal + accent bar ── */
+    document.querySelectorAll('.scene-item').forEach((item) => {
+      const start = Number(item.dataset.start || 0);
+      const hold = Number(item.dataset.duration || 2);
+      const highlight = item.querySelector('.vox-highlight');
+      if (highlight) {
+        /* Animate bar to full width of its parent text block */
+        hfTimeline.set(highlight, { width: 0 }, start);
+        hfTimeline.to(highlight, { width: '100%', duration: 0.30, ease: 'power3.out' }, start);
+      }
+      hfTimeline.to(item, { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out' }, start + 0.06);
+      hfTimeline.to(item, { opacity: 0, y: -16, duration: 0.24, ease: 'power2.in' }, start + hold - 0.24);
+    });
+
+    window.__timelines["{{ layer }}"] = hfTimeline;
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "primary": "#FFD700",
+  "bg_dark": "#1a1a1a",
+  "text": "#f0f0f0",
+  "accent": "#FF4136",
+  "muted": "#888888",
+  "bg_dark_rgb": [
+    26,
+    26,
+    26
+  ],
+  "accent_rgb": [
+    255,
+    215,
+    0
+  ]
+}
