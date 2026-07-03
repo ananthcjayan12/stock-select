@@ -1,0 +1,8 @@
+{% macro subject_card(src, start, duration, style='paper_document', x=1020, y=145, width=760, rotation=-3, source='', alt='', animation='collage_pop') -%}
+<div class="clip scene-item subject-card subject-{{ style }} {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;width:{{ width }}px;--subject-rotation:{{ rotation }}deg;">
+  <div class="subject-inner">
+    <img src="{{ src }}" alt="{{ alt }}" />
+    {% if source %}<div class="subject-source">{{ source }}</div>{% endif %}
+  </div>
+</div>
+{%- endmacro %}

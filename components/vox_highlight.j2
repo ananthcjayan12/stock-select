@@ -1,2 +1,3 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_highlight(width='100%', height=8, color='var(--color-primary)') -%}
+<span class="vox-highlight" style="width:{{ width }};height:{{ height }}px;background:{{ color }};"></span>
+{%- endmacro %}

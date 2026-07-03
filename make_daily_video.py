@@ -34,6 +34,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--duration", type=float, default=None, help="Render/build only the first N seconds for a quick test")
     parser.add_argument("--regenerate-plan", action="store_true", help="Ignore existing scene_plan.json and ask Claude again")
     parser.add_argument(
         "--background-renderer",
@@ -99,13 +100,14 @@ def main() -> int:
                 model=args.model,
                 regenerate_plan=args.regenerate_plan,
                 background_renderer=args.background_renderer,
+                duration_limit=args.duration,
             )
         else:
             logging.warning("--skip-render: using existing stems in %s", run_paths.run_dir / "rendered_stems")
             load_existing_render_manifest(run_paths)
 
         logging.info("=== STAGE 3: Timeline Assembly ===")
-        exports = module_3_timeline.build_timeline(run_paths)
+        exports = module_3_timeline.build_timeline(run_paths, duration_limit=args.duration)
 
         print("\nVideo engine complete.")
         print(f"   Run dir:  {run_paths.run_dir}")

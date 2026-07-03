@@ -46,6 +46,24 @@ DEFAULT_BRAND_COLORS = {
     "accent_rgb": [255, 215, 0],
 }
 PORTRAIT_KEYWORDS = {"ceo", "executive", "founder", "headshot", "portrait", "chairman"}
+TEXTURE_KEYWORDS = {
+    "factory",
+    "floor",
+    "cleanroom",
+    "plant",
+    "warehouse",
+    "market",
+    "trading",
+    "chart",
+    "map",
+    "schematic",
+    "diagram",
+    "office",
+    "building",
+    "city",
+    "data center",
+}
+VisualAssetType = Literal["cutout", "texture"]
 
 
 @dataclass(frozen=True)
@@ -81,6 +99,7 @@ class AssetRecord(BaseModel):
     height: int | None = None
     raw_path: str
     treated_path: str
+    visual_type: VisualAssetType = "texture"
     subject_isolated: bool = False
 
 
@@ -108,6 +127,16 @@ def _ensure_global_assets() -> None:
     brand_path = ROOT_GLOBAL_ASSETS / "brand_colors.json"
     if not brand_path.exists():
         _json_dump(brand_path, DEFAULT_BRAND_COLORS)
+    grid_path = ROOT_GLOBAL_ASSETS / "grid.svg"
+    if not grid_path.exists():
+        grid_path.write_text(
+            """<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">
+  <path d="M0 0H60V60H0Z" fill="none"/>
+  <path d="M60 0H0V60" stroke="white" stroke-opacity="0.08" stroke-width="1"/>
+</svg>
+""",
+            encoding="utf-8",
+        )
 
 
 def _link_or_copy_global_assets(run_global: Path) -> None:
@@ -292,7 +321,21 @@ def _extract_anthropic_text(message: Any) -> str:
     return "\n".join(parts).strip()
 
 
-def _claude_json_array(prompt: str, model: str) -> list[str]:
+def _normalize_visual_type(value: Any, query: str = "") -> VisualAssetType:
+    raw = str(value or "").strip().lower()
+    if raw in {"cutout", "subject", "object", "person", "logo"}:
+        return "cutout"
+    if raw in {"texture", "document", "environment", "scene", "diagram"}:
+        return "texture"
+    lowered = query.lower()
+    if _is_portrait_query(lowered) or any(word in lowered for word in ("logo", "machine", "device", "person", "founder")):
+        return "cutout"
+    if any(word in lowered for word in TEXTURE_KEYWORDS):
+        return "texture"
+    return "texture"
+
+
+def _claude_json_array(prompt: str, model: str) -> list[dict[str, str]]:
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is required for Claude search query generation")
@@ -300,7 +343,10 @@ def _claude_json_array(prompt: str, model: str) -> list[str]:
     client = Anthropic(api_key=api_key)
     system = (
         "You are a visual research assistant. Use the provided tool to return 8-12 search "
-        "queries. Each query must be a string suitable for an image archive search. "
+        "queries. Each query must include a search string and an expected visual type. "
+        "Use type='cutout' only for a single isolatable subject such as a person, logo, "
+        "device, or machine. Use type='texture' for environments, factories, markets, "
+        "maps, charts, documents, and complex diagrams. "
         "Focus on archival photography, financial data visualization, corporate and "
         "industry settings. Do NOT include ticker symbols; use company names and "
         "descriptions."
@@ -318,7 +364,15 @@ def _claude_json_array(prompt: str, model: str) -> list[str]:
                             "type": "array",
                             "minItems": 4,
                             "maxItems": 15,
-                            "items": {"type": "string", "minLength": 1, "maxLength": 80},
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "query": {"type": "string", "minLength": 1, "maxLength": 80},
+                                    "type": {"type": "string", "enum": ["cutout", "texture"]},
+                                },
+                                "required": ["query", "type"],
+                            },
                         }
                     },
                     "required": ["queries"],
@@ -340,18 +394,34 @@ def _claude_json_array(prompt: str, model: str) -> list[str]:
             data = getattr(block, "input", {}) or {}
             queries = data.get("queries")
             if isinstance(queries, list):
-                return [str(item).strip() for item in queries]
+                return _normalize_query_specs(queries)
     text = _extract_anthropic_text(message)
     if text:
         data = json.loads(text)
         if isinstance(data, dict):
             data = data.get("queries")
         if isinstance(data, list):
-            return [str(item).strip() for item in data]
+            return _normalize_query_specs(data)
     raise ValueError(f"Claude did not return search queries; stop_reason={getattr(message, 'stop_reason', None)}")
 
 
-def _fallback_queries(script: str) -> list[str]:
+def _normalize_query_specs(items: list[Any]) -> list[dict[str, str]]:
+    specs: list[dict[str, str]] = []
+    for item in items:
+        if isinstance(item, str):
+            query = item.strip()
+            visual_type = _normalize_visual_type(None, query)
+        elif isinstance(item, dict):
+            query = str(item.get("query") or item.get("search_query") or item.get("text") or "").strip()
+            visual_type = _normalize_visual_type(item.get("type") or item.get("visual_type"), query)
+        else:
+            continue
+        if query:
+            specs.append({"query": query[:80], "type": visual_type})
+    return specs
+
+
+def _fallback_queries(script: str) -> list[dict[str, str]]:
     words = [w for w in _normalize_words(script) if len(w) > 4]
     common = {"because", "where", "there", "their", "about", "which", "would", "could"}
     freq: dict[str, int] = {}
@@ -361,20 +431,20 @@ def _fallback_queries(script: str) -> list[str]:
     keywords = [w for w, _ in sorted(freq.items(), key=lambda kv: kv[1], reverse=True)[:5]]
     base = " ".join(keywords[:3]) or "financial markets"
     return [
-        f"{base} archival photo",
-        "semiconductor factory archival photo",
-        "stock market trading floor archival",
-        "courtroom antitrust lawsuit archival",
-        "data center memory chips photography",
+        {"query": f"{base} archival photo", "type": "texture"},
+        {"query": "semiconductor factory archival photo", "type": "texture"},
+        {"query": "stock market trading floor archival", "type": "texture"},
+        {"query": "courtroom antitrust lawsuit archival", "type": "texture"},
+        {"query": "computer chip isolated product photo", "type": "cutout"},
     ]
 
 
-def generate_search_queries(script: str, model: str) -> list[str]:
+def generate_search_queries(script: str, model: str) -> list[dict[str, str]]:
     prompt = f"Script:\n{script[:8000]}"
     for attempt in range(2):
         try:
             queries = _claude_json_array(prompt, model)
-            valid = [q for q in queries if q and len(q) <= 80]
+            valid = [q for q in queries if q.get("query") and len(q["query"]) <= 80]
             if 4 <= len(valid) <= 15:
                 return valid
             raise ValueError(f"Expected 4-15 valid queries, got {len(valid)}")
@@ -420,7 +490,7 @@ def apply_vox_treatment(
     brand_colors: dict[str, Any],
     subject_isolation: bool = False,
 ) -> Path:
-    """Apply duotone, grain, vignette, and optional portrait background removal."""
+    """Apply editorial image treatment and optional cutout background removal."""
     try:
         import numpy as np
         from PIL import Image, ImageEnhance, ImageOps
@@ -451,14 +521,6 @@ def apply_vox_treatment(
     grain = np.random.normal(0, 14, arr.shape).astype(np.int16)
     treated = Image.fromarray(np.clip(arr + grain, 0, 255).astype(np.uint8))
 
-    # Deep vignette: corners fall to ~55% brightness (was ~59%)
-    cx, cy = treated.width / 2, treated.height / 2
-    y, x = np.ogrid[: treated.height, : treated.width]
-    dist = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-    max_dist = np.sqrt(cx**2 + cy**2)
-    mask = np.clip(255 - (dist / max_dist) * 140, 115, 255).astype(np.uint8)
-    treated = Image.composite(treated, Image.new("RGB", treated.size, (0, 0, 0)), Image.fromarray(mask))
-
     if subject_isolation:
         try:
             from rembg import remove as rembg_remove  # type: ignore
@@ -467,6 +529,15 @@ def apply_vox_treatment(
             out_path = out_path.with_suffix(".png")
         except ImportError:
             logging.warning("rembg not installed; skipping subject isolation for %s", raw_path.name)
+    else:
+        # Texture/document assets keep their rectangle, so a vignette and duotone
+        # help them read like archival paper placed on a Vox grid canvas.
+        cx, cy = treated.width / 2, treated.height / 2
+        y, x = np.ogrid[: treated.height, : treated.width]
+        dist = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+        max_dist = np.sqrt(cx**2 + cy**2)
+        mask = np.clip(255 - (dist / max_dist) * 110, 135, 255).astype(np.uint8)
+        treated = Image.composite(treated, Image.new("RGB", treated.size, (0, 0, 0)), Image.fromarray(mask))
 
     if out_path.suffix.lower() == ".png":
         treated.save(out_path)
@@ -493,6 +564,7 @@ def _record_download(
     title: str,
     author: str | None,
     license_name: str | None,
+    visual_type: VisualAssetType,
     dynamic_assets: Path,
     brand_colors: dict[str, Any],
     seen_urls: set[str],
@@ -508,7 +580,7 @@ def _record_download(
     treated_path = dynamic_assets / f"{asset_id}.jpg"
     try:
         _download(url, raw_path)
-        subject = _is_portrait_query(query)
+        subject = visual_type == "cutout"
         treated_path = apply_vox_treatment(raw_path, treated_path, brand_colors, subject_isolation=subject)
     except Exception as exc:
         logging.warning("Skipping failed %s asset %s: %s", source, url, exc)
@@ -527,11 +599,18 @@ def _record_download(
         height=height,
         raw_path=str(raw_path),
         treated_path=str(treated_path),
+        visual_type=visual_type,
         subject_isolated=subject and treated_path.suffix.lower() == ".png",
     )
 
 
-def fetch_wikimedia(query: str, dynamic_assets: Path, brand_colors: dict[str, Any], seen_urls: set[str]) -> list[AssetRecord]:
+def fetch_wikimedia(
+    query: str,
+    visual_type: VisualAssetType,
+    dynamic_assets: Path,
+    brand_colors: dict[str, Any],
+    seen_urls: set[str],
+) -> list[AssetRecord]:
     email = os.getenv("WIKIMEDIA_EMAIL", "unknown@example.com")
     headers = {"User-Agent": f"stock-select-video-engine/1.0 ({email})"}
     search = _get_json(
@@ -579,6 +658,7 @@ def fetch_wikimedia(query: str, dynamic_assets: Path, brand_colors: dict[str, An
                 title=title.replace("File:", ""),
                 author=(meta.get("Artist") or {}).get("value"),
                 license_name=(meta.get("LicenseShortName") or {}).get("value"),
+                visual_type=visual_type,
                 dynamic_assets=dynamic_assets,
                 brand_colors=brand_colors,
                 seen_urls=seen_urls,
@@ -588,7 +668,13 @@ def fetch_wikimedia(query: str, dynamic_assets: Path, brand_colors: dict[str, An
     return records
 
 
-def fetch_pexels(query: str, dynamic_assets: Path, brand_colors: dict[str, Any], seen_urls: set[str]) -> list[AssetRecord]:
+def fetch_pexels(
+    query: str,
+    visual_type: VisualAssetType,
+    dynamic_assets: Path,
+    brand_colors: dict[str, Any],
+    seen_urls: set[str],
+) -> list[AssetRecord]:
     api_key = os.getenv("PEXELS_API_KEY")
     if not api_key:
         logging.warning("PEXELS_API_KEY missing; skipping Pexels fetch")
@@ -610,6 +696,7 @@ def fetch_pexels(query: str, dynamic_assets: Path, brand_colors: dict[str, Any],
             title=photo.get("alt") or query,
             author=photo.get("photographer"),
             license_name="Pexels License",
+            visual_type=visual_type,
             dynamic_assets=dynamic_assets,
             brand_colors=brand_colors,
             seen_urls=seen_urls,
@@ -619,7 +706,7 @@ def fetch_pexels(query: str, dynamic_assets: Path, brand_colors: dict[str, Any],
     return records
 
 
-def fetch_assets(queries: list[str], dynamic_assets: Path, existing_manifest: Path | None = None) -> list[AssetRecord]:
+def fetch_assets(queries: list[dict[str, str]], dynamic_assets: Path, existing_manifest: Path | None = None) -> list[AssetRecord]:
     brand_colors = _load_brand_colors()
     seen_urls: set[str] = set()
     records: list[AssetRecord] = []
@@ -631,14 +718,16 @@ def fetch_assets(queries: list[str], dynamic_assets: Path, existing_manifest: Pa
         except Exception:
             logging.warning("Ignoring invalid existing asset manifest: %s", existing_manifest)
 
-    for query in queries:
-        logging.info("Fetching visuals for query: %s", query)
+    for spec in queries:
+        query = spec["query"]
+        visual_type = _normalize_visual_type(spec.get("type"), query)
+        logging.info("Fetching %s visuals for query: %s", visual_type, query)
         try:
-            records.extend(fetch_wikimedia(query, dynamic_assets, brand_colors, seen_urls))
+            records.extend(fetch_wikimedia(query, visual_type, dynamic_assets, brand_colors, seen_urls))
         except Exception as exc:
             logging.warning("Wikimedia query failed for %r: %s", query, exc)
         try:
-            records.extend(fetch_pexels(query, dynamic_assets, brand_colors, seen_urls))
+            records.extend(fetch_pexels(query, visual_type, dynamic_assets, brand_colors, seen_urls))
         except Exception as exc:
             logging.warning("Pexels query failed for %r: %s", query, exc)
     return records

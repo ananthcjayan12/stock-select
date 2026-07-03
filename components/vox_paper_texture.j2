@@ -1,2 +1,8 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_paper_texture(texture_url, start, duration, opacity=0.07) -%}
+<div class="clip scene background-scene" data-start="{{ start }}" data-duration="{{ duration }}">
+  <div class="vox-background"></div>
+  <div class="vox-paper-texture" style="background-image:url('{{ texture_url }}');opacity:{{ opacity }};"></div>
+  <div class="vox-grid-canvas"></div>
+  <div class="vox-vignette"></div>
+</div>
+{%- endmacro %}

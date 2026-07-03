@@ -1,2 +1,6 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_stat_card(label, value, start, duration, x=1050, y=300, animation='fade_in') -%}
+<div class="clip scene-item vox-stat-card {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;">
+  <div class="label">{{ label }}</div>
+  <div class="value">{{ value }}</div>
+</div>
+{%- endmacro %}

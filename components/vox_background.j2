@@ -1,2 +1,7 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_background(start, duration, color='#1a1a1a') -%}
+<div class="clip scene background-scene" data-start="{{ start }}" data-duration="{{ duration }}">
+  <div class="vox-background" style="background:{{ color }};"></div>
+  <div class="vox-grid-canvas"></div>
+  <div class="vox-vignette"></div>
+</div>
+{%- endmacro %}

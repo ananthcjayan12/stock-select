@@ -1,2 +1,6 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro archival_photo(src, start, duration, motion='slow_push', alt='') -%}
+<div class="clip scene background-scene" data-start="{{ start }}" data-duration="{{ duration }}">
+  <img class="archival-photo {{ motion }}" src="{{ src }}" alt="{{ alt }}" />
+  <div class="bg-readable-gradient"></div>
+</div>
+{%- endmacro %}

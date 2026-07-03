@@ -1,2 +1,13 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_axis_chart(title, bars, start, duration, x=1050, y=300, animation='fade_in') -%}
+<div class="clip scene-item vox-axis-chart {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;">
+  <div class="title">{{ title }}</div>
+  <svg width="700" height="330">
+    {% set max_value = bars | map(attribute='value') | list | max if bars else 1 %}
+    {% for bar in bars %}
+      {% set height = 260 * ((bar.value | float) / (max_value | float if max_value else 1)) %}
+      <rect class="bar" x="{{ loop.index0 * 86 }}" y="{{ 280 - height }}" width="54" height="{{ height }}" />
+      <text x="{{ loop.index0 * 86 + 27 }}" y="315">{{ bar.label }}</text>
+    {% endfor %}
+  </svg>
+</div>
+{%- endmacro %}

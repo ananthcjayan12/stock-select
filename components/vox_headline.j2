@@ -1,2 +1,6 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_headline(content, start, duration, x=90, y=650, max_width=820, font_size=None, animation='highlight_reveal') -%}
+<div class="clip scene-item vox_headline {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;max-width:{{ max_width }}px;{% if font_size %}font-size:{{ font_size }}px;{% endif %}">
+  <span class="vox-highlight"></span>
+  <span class="content">{{ content }}</span>
+</div>
+{%- endmacro %}

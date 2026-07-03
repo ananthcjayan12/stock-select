@@ -1,2 +1,9 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_lower_third(name, title='', start=0, duration=3, animation='lower_third_reveal') -%}
+<div class="clip scene-item vox-lower-third {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}">
+  <div class="accent"></div>
+  <div class="copy">
+    <strong>{{ name }}</strong>
+    <span>{{ title }}</span>
+  </div>
+</div>
+{%- endmacro %}

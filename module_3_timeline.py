@@ -43,14 +43,21 @@ def _rate_frames(seconds: float, fps: int) -> int:
     return int(round(seconds * fps))
 
 
-def _media_ref(path: Path, run_dir: Path):
+def _media_ref(path: Path, duration: float, fps: int, run_dir: Path):
     import opentimelineio as otio
 
     try:
         target = path.resolve().relative_to(run_dir.resolve()).as_posix()
     except ValueError:
         target = path.resolve().as_uri()
-    return otio.schema.ExternalReference(target_url=target)
+    frames = _rate_frames(duration, fps)
+    return otio.schema.ExternalReference(
+        target_url=target,
+        available_range=otio.opentime.TimeRange(
+            start_time=otio.opentime.RationalTime(0, fps),
+            duration=otio.opentime.RationalTime(frames, fps),
+        ),
+    )
 
 
 def _make_clip(name: str, path: Path, duration: float, fps: int, run_dir: Path):
@@ -59,7 +66,7 @@ def _make_clip(name: str, path: Path, duration: float, fps: int, run_dir: Path):
     frames = _rate_frames(duration, fps)
     return otio.schema.Clip(
         name=name,
-        media_reference=_media_ref(path, run_dir),
+        media_reference=_media_ref(path, duration, fps, run_dir),
         source_range=otio.opentime.TimeRange(
             start_time=otio.opentime.RationalTime(0, fps),
             duration=otio.opentime.RationalTime(frames, fps),
@@ -67,11 +74,11 @@ def _make_clip(name: str, path: Path, duration: float, fps: int, run_dir: Path):
     )
 
 
-def build_timeline(run_paths: RunPaths) -> TimelineExports:
+def build_timeline(run_paths: RunPaths, duration_limit: float | None = None) -> TimelineExports:
     """Build timeline.otio and XML exports with Vox layer ordering.
 
     OTIO track order is explicit and named for editor readability:
-    V4 captions, V3 text, V2 charts, V1 opaque background, A1 voiceover.
+    V5 captions, V4 text, V3 charts, V2 subjects, V1 opaque background, A1 voiceover.
     Higher video tracks composite over lower tracks in FCP/CapCut-style editors,
     so captions stay legible and the background fills the canvas below all alpha
     overlay stems.
@@ -86,7 +93,12 @@ def build_timeline(run_paths: RunPaths) -> TimelineExports:
         raise FileNotFoundError(manifest_path)
     manifest = _load_json(manifest_path)
     fps = int(manifest["fps"])
-    total_duration = _ffprobe_duration(run_paths.voiceover)
+    manifest_duration = float(manifest.get("duration_seconds") or _ffprobe_duration(run_paths.voiceover))
+    total_duration = min(_ffprobe_duration(run_paths.voiceover), manifest_duration)
+    if duration_limit is not None:
+        if duration_limit <= 0:
+            raise ValueError("--duration must be greater than zero")
+        total_duration = min(total_duration, float(duration_limit))
     stems = {name: Path(path) for name, path in manifest["stems"].items()}
 
     timeline = otio.schema.Timeline(name=f"Vox Daily {run_paths.run_dir.name}")
@@ -95,15 +107,16 @@ def build_timeline(run_paths: RunPaths) -> TimelineExports:
     # Append bottom-to-top video tracks so track names remain obvious in editors.
     video_order = [
         ("V1_background", "background"),
-        ("V2_charts", "charts"),
-        ("V3_text", "text"),
-        ("V4_captions", "captions"),
+        ("V2_subjects", "subjects"),
+        ("V3_charts", "charts"),
+        ("V4_text", "text"),
+        ("V5_captions", "captions"),
     ]
     for track_name, key in video_order:
         path = stems.get(key)
         if not path or not path.exists():
-            if key == "captions":
-                logging.info("No captions stem found; skipping V4")
+            if key in {"subjects", "charts", "captions"}:
+                logging.info("No %s stem found; skipping %s", key, track_name)
                 continue
             raise FileNotFoundError(f"Missing required stem for {key}: {path}")
         stem_duration = _ffprobe_duration(path)
@@ -143,6 +156,7 @@ def build_timeline(run_paths: RunPaths) -> TimelineExports:
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build OTIO/FCP timeline exports for a run.")
     parser.add_argument("--date", default=date.today().isoformat())
+    parser.add_argument("--duration", type=float, default=None, help="Build timeline for only the first N seconds")
     return parser.parse_args()
 
 
@@ -159,4 +173,4 @@ if __name__ == "__main__":
         global_assets=run_dir / "assets" / "global",
         dynamic_assets=run_dir / "assets" / "dynamic",
     )
-    print(build_timeline(paths))
+    print(build_timeline(paths, duration_limit=args.duration))

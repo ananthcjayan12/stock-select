@@ -35,6 +35,21 @@
     .background-scene { visibility: hidden; }
     .vox-background { position: absolute; inset: 0; background: var(--color-bg); }
     .vox-paper-texture { position: absolute; inset: 0; background-size: cover; mix-blend-mode: overlay; }
+    .vox-grid-canvas {
+      position: absolute;
+      inset: 0;
+      opacity: 0.95;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.055) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mix-blend-mode: screen;
+    }
+    .vox-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.04), rgba(0,0,0,0.32) 72%, rgba(0,0,0,0.55));
+    }
     .archival-photo {
       position: absolute;
       left: -5%;
@@ -63,6 +78,53 @@
       transform: translateY(20px);
       will-change: opacity, transform;
     }
+    .subject-card {
+      transform-origin: bottom center;
+      transform: rotate(var(--subject-rotation, -2deg));
+    }
+    .subject-inner {
+      position: relative;
+      width: 100%;
+      transform: rotate(var(--subject-rotation, -2deg));
+      will-change: transform, opacity;
+    }
+    .subject-inner img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 790px;
+      object-fit: contain;
+    }
+    .subject-cutout .subject-inner {
+      filter: drop-shadow(18px 20px 0 rgba(0,0,0,0.34)) drop-shadow(0 10px 28px rgba(0,0,0,0.35));
+    }
+    .subject-paper_document .subject-inner,
+    .subject-polaroid .subject-inner {
+      padding: 22px 22px 52px;
+      background: #f7f2e8;
+      border: 1px solid rgba(0,0,0,0.14);
+      box-shadow: 18px 24px 0 rgba(0,0,0,0.26), 0 18px 42px rgba(0,0,0,0.33);
+    }
+    .subject-polaroid .subject-inner {
+      padding-bottom: 78px;
+    }
+    .subject-paper_document img,
+    .subject-polaroid img {
+      max-height: 650px;
+      object-fit: cover;
+      filter: saturate(0.82) contrast(1.08);
+    }
+    .subject-source {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      color: rgba(0,0,0,0.62);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
 
     /* ── Vox Headline: uppercase, condensed, heavy ── */
     .vox_headline, .vox-headline {
@@ -70,7 +132,7 @@
       font-size: 82px;
       font-weight: 900;
       line-height: 1.0;
-      letter-spacing: -0.01em;
+      letter-spacing: 0;
       text-transform: uppercase;
       color: var(--color-text);
       text-shadow: 0 3px 18px rgba(0,0,0,0.75), 0 1px 4px rgba(0,0,0,0.9);
@@ -119,7 +181,7 @@
       font-size: 84px;
       font-weight: 900;
       line-height: 1;
-      letter-spacing: -0.02em;
+      letter-spacing: 0;
       color: var(--color-text);
     }
 
@@ -235,6 +297,17 @@
     document.querySelectorAll('.scene-item').forEach((item) => {
       const start = Number(item.dataset.start || 0);
       const hold = Number(item.dataset.duration || 2);
+      if (item.classList.contains('subject-card')) {
+        const inner = item.querySelector('.subject-inner') || item;
+        gsap.set(item, { opacity: 0, y: 48 });
+        gsap.set(inner, { scale: 0.78 });
+        hfTimeline.to(item, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out' }, start);
+        hfTimeline.to(inner, { scale: 1.04, duration: 0.30, ease: 'back.out(1.8)' }, start);
+        hfTimeline.to(inner, { scale: 1.0, duration: 0.18, ease: 'power2.out' }, start + 0.28);
+        hfTimeline.to(inner, { y: -8, yoyo: true, repeat: 1, duration: 0.18, ease: 'sine.inOut' }, start + 0.44);
+        hfTimeline.to(item, { opacity: 0, y: -24, duration: 0.22, ease: 'power2.in' }, start + hold - 0.22);
+        return;
+      }
       const highlight = item.querySelector('.vox-highlight');
       if (highlight) {
         /* Animate bar to full width of its parent text block */

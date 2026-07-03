@@ -132,6 +132,7 @@ def _trim_scene_plan(source_run: Path, duration: float, fps: int, width: int, he
         clipped_duration = round(max(0.05, end - start), 3)
         clipped = dict(scene)
         clipped["duration"] = clipped_duration
+        clipped["subjects"] = _trim_items(clipped.get("subjects") or [], clipped_duration)
         clipped["text"] = _trim_items(clipped.get("text") or [], clipped_duration)
         clipped["charts"] = _trim_items(clipped.get("charts") or [], clipped_duration)
         clipped["lower_thirds"] = _trim_items(clipped.get("lower_thirds") or [], clipped_duration)
@@ -156,6 +157,10 @@ def create_preview_run(
     preview_name = f"{source_date}-preview-{int(duration)}"
     preview_run = REPO_ROOT / "runs" / preview_name
     preview_run.mkdir(parents=True, exist_ok=True)
+    for generated in ("html", "rendered_stems"):
+        shutil.rmtree(preview_run / generated, ignore_errors=True)
+    for generated_file in ("render_manifest.json", "timeline.otio", "timeline_fcp7.xml", "timeline.fcpxml"):
+        (preview_run / generated_file).unlink(missing_ok=True)
 
     _link_or_copy(source_run / "assets" / "global", preview_run / "assets" / "global")
     _link_or_copy(source_run / "assets" / "dynamic", preview_run / "assets" / "dynamic")
@@ -179,7 +184,7 @@ def create_preview_run(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Render a short preview slice of a daily video run.")
     parser.add_argument("--date", default="2026-07-02", help="Source run date")
-    parser.add_argument("--duration", type=float, default=120.0, help="Preview duration in seconds")
+    parser.add_argument("--duration", type=float, default=60.0, help="Preview duration in seconds")
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)

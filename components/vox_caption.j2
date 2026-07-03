@@ -1,2 +1,5 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_caption(content, start, duration, x=90, y=760, max_width=960, animation='slide_up') -%}
+<div class="clip scene-item vox_caption {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;max-width:{{ max_width }}px;">
+  <span class="content">{{ content }}</span>
+</div>
+{%- endmacro %}

@@ -360,6 +360,35 @@ For an even lighter dry run that creates only the local smoke-test files:
 python smoke_test_video_engine.py --no-render
 ```
 
+### One-minute real preview
+
+After you have a real dated run such as `runs/2026-07-02/`, render a short
+preview slice before committing to the full video. This does not call Claude,
+Pexels, Wikimedia, or Whisper; it trims the existing run to a preview folder and
+renders only that slice:
+
+```bash
+python preview_daily_video.py --date 2026-07-02 --duration 60
+```
+
+Output:
+
+```text
+runs/2026-07-02-preview-60/
+  rendered_stems/background_layer.mp4
+  rendered_stems/subjects_layer.webm
+  rendered_stems/text_layer.webm
+  timeline.otio
+  timeline_fcp7.xml
+  timeline.fcpxml
+```
+
+For a setup-only check that creates the preview folder without rendering:
+
+```bash
+python preview_daily_video.py --date 2026-07-02 --duration 60 --skip-render --skip-timeline
+```
+
 ## 11. Run Stage 1 Only
 
 This creates the run folder, normalizes inputs, runs Whisper alignment, asks Claude for search queries, downloads assets, applies the Vox image treatment, and writes manifests.
@@ -410,9 +439,10 @@ Expected final outputs:
 
 ```text
 runs/2026-07-02/rendered_stems/background_layer.mp4
+runs/2026-07-02/rendered_stems/subjects_layer.webm
 runs/2026-07-02/rendered_stems/text_layer.webm
-runs/2026-07-02/rendered_stems/charts_layer.webm
-runs/2026-07-02/rendered_stems/captions_layer.webm
+runs/2026-07-02/rendered_stems/charts_layer.webm       # only when charts are generated
+runs/2026-07-02/rendered_stems/captions_layer.webm     # only when captions are generated
 runs/2026-07-02/timeline.otio
 runs/2026-07-02/timeline_fcp7.xml
 ```

@@ -1,2 +1,12 @@
-{% extends "base.j2" %}
-{% block content %}{% endblock %}
+{% macro vox_data_grid(columns, rows, start, duration, x=1050, y=300, animation='fade_in') -%}
+<table class="clip scene-item vox-data-grid {{ animation }}" data-start="{{ start }}" data-duration="{{ duration }}" style="left:{{ x }}px;top:{{ y }}px;">
+  <thead>
+    <tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+      <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+{%- endmacro %}

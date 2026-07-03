@@ -29,6 +29,7 @@ APPROVED_BACKGROUNDS = {"archival_photo", "vox_background", "paper_texture"}
 APPROVED_TEXT_STYLES = {"vox_headline", "vox_caption", "vox_highlight", "vox_stat_card", "vox_lower_third"}
 APPROVED_CHARTS = {"vox_stat_card", "vox_data_grid", "vox_axis_chart"}
 APPROVED_MOTIONS = {"slow_push", "slow_pan_left", "slow_pan_right", "hard_cut", "fade_in", "fade_out"}
+APPROVED_SUBJECT_STYLES = {"cutout", "paper_document", "polaroid"}
 APPROVED_ANIMATIONS = {
     "highlight_reveal",
     "type_on",
@@ -37,6 +38,8 @@ APPROVED_ANIMATIONS = {
     "lower_third_reveal",
     "fade_in",
     "fade_out",
+    "collage_pop",
+    "paper_wiggle",
 }
 SCENE_CONTINUITY_TOLERANCE = 0.75
 
@@ -79,6 +82,18 @@ class TextItem(BaseModel):
     font_size: int | None = None
 
 
+class SubjectItem(BaseModel):
+    asset_id: str
+    start: float = Field(ge=0)
+    duration: float = Field(gt=0)
+    style: Literal["cutout", "paper_document", "polaroid"] = "paper_document"
+    animation: str = "collage_pop"
+    x: int | None = None
+    y: int | None = None
+    width: int | None = None
+    rotation: float | None = None
+
+
 class ChartItem(BaseModel):
     type: Literal["vox_stat_card", "vox_data_grid", "vox_axis_chart"]
     start: float = Field(ge=0)
@@ -108,6 +123,7 @@ class Scene(BaseModel):
     start: float = Field(ge=0)
     duration: float = Field(gt=0)
     background: BackgroundSpec
+    subjects: list[SubjectItem] = Field(default_factory=list)
     text: list[TextItem] = Field(default_factory=list)
     charts: list[ChartItem] = Field(default_factory=list)
     lower_thirds: list[LowerThirdItem] = Field(default_factory=list)
@@ -129,6 +145,15 @@ class ScenePlan(BaseModel):
                 raise ValueError(f"Gap or overlap before {scene.id}: expected {prev_end}, got {scene.start}")
             if scene.background.motion not in APPROVED_MOTIONS:
                 raise ValueError(f"Unsupported motion: {scene.background.motion}")
+            for item in scene.subjects:
+                if item.animation not in APPROVED_ANIMATIONS:
+                    raise ValueError(f"Unsupported subject animation: {item.animation}")
+                if item.start + item.duration > scene.duration + 0.1:
+                    raise ValueError(f"Subject item exceeds scene duration in {scene.id}")
+                if item.x is not None and not -200 <= item.x <= self.project.width:
+                    raise ValueError(f"Subject x off canvas in {scene.id}")
+                if item.y is not None and not -200 <= item.y <= self.project.height:
+                    raise ValueError(f"Subject y off canvas in {scene.id}")
             for item in scene.text:
                 if item.animation not in APPROVED_ANIMATIONS:
                     raise ValueError(f"Unsupported text animation: {item.animation}")
@@ -183,6 +208,30 @@ def _audio_duration_from_timing(run_paths: RunPaths) -> float:
     return float(data.get("audio_duration_seconds") or data["segments"][-1]["end_seconds"])
 
 
+def _limit_timing_payload(timing: dict[str, Any], duration_limit: float | None) -> dict[str, Any]:
+    if duration_limit is None:
+        return timing
+    if duration_limit <= 0:
+        raise ValueError("--duration must be greater than zero")
+    target_duration = min(float(duration_limit), float(timing.get("audio_duration_seconds") or duration_limit))
+    clipped_segments: list[dict[str, Any]] = []
+    for segment in timing.get("segments", []):
+        start = float(segment["start_seconds"])
+        if start >= target_duration:
+            break
+        end = min(float(segment["end_seconds"]), target_duration)
+        clipped = dict(segment)
+        clipped["end_seconds"] = round(end, 3)
+        clipped["duration_seconds"] = round(max(0.05, end - start), 3)
+        clipped_segments.append(clipped)
+    if not clipped_segments:
+        raise ValueError(f"--duration {duration_limit} did not include any timing segments")
+    limited = dict(timing)
+    limited["audio_duration_seconds"] = round(target_duration, 3)
+    limited["segments"] = clipped_segments
+    return limited
+
+
 def _asset_map(run_paths: RunPaths) -> dict[str, dict[str, Any]]:
     manifest = _load_json(run_paths.asset_manifest)
     return {record["asset_id"]: record for record in manifest.get("records", [])}
@@ -191,6 +240,125 @@ def _asset_map(run_paths: RunPaths) -> dict[str, dict[str, Any]]:
 def _narrative_mode() -> str:
     path = REPO_ROOT / "narrative_mode.txt"
     return path.read_text(encoding="utf-8").strip() if path.exists() else "unknown"
+
+
+def _compact_timing_segments(timing: dict[str, Any]) -> list[dict[str, Any]]:
+    compact: list[dict[str, Any]] = []
+    for segment in timing.get("segments", []):
+        compact.append(
+            {
+                "index": segment.get("index"),
+                "text": str(segment.get("text") or "")[:700],
+                "start_seconds": segment.get("start_seconds"),
+                "end_seconds": segment.get("end_seconds"),
+                "duration_seconds": segment.get("duration_seconds"),
+            }
+        )
+    return compact
+
+
+def _compact_assets(assets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    compact: list[dict[str, Any]] = []
+    for asset in assets:
+        compact.append(
+            {
+                "asset_id": asset.get("asset_id"),
+                "visual_type": asset.get("visual_type", "texture"),
+                "source": asset.get("source"),
+                "title": str(asset.get("title") or "")[:140],
+                "query": str(asset.get("query") or "")[:100],
+                "subject_isolated": bool(asset.get("subject_isolated")),
+            }
+        )
+    return compact
+
+
+def _scene_plan_tool_schema() -> dict[str, Any]:
+    """Small schema is more reliable than the full Pydantic schema for tool use."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "project": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "width": {"type": "integer"},
+                    "height": {"type": "integer"},
+                    "fps": {"type": "integer"},
+                    "duration": {"type": "number"},
+                },
+                "required": ["width", "height", "fps", "duration"],
+            },
+            "scenes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        "id": {"type": "string"},
+                        "start": {"type": "number"},
+                        "duration": {"type": "number"},
+                        "background": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "type": {"type": "string", "enum": ["vox_background", "paper_texture", "archival_photo"]},
+                                "asset_id": {"type": ["string", "null"]},
+                                "motion": {"type": "string", "enum": list(APPROVED_MOTIONS)},
+                                "color": {"type": ["string", "null"]},
+                                "opacity": {"type": ["number", "null"]},
+                            },
+                            "required": ["type", "motion"],
+                        },
+                        "subjects": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "asset_id": {"type": "string"},
+                                    "start": {"type": "number"},
+                                    "duration": {"type": "number"},
+                                    "style": {"type": "string", "enum": ["cutout", "paper_document", "polaroid"]},
+                                    "animation": {"type": "string", "enum": ["collage_pop", "paper_wiggle", "slide_up", "fade_in"]},
+                                    "x": {"type": ["integer", "null"]},
+                                    "y": {"type": ["integer", "null"]},
+                                    "width": {"type": ["integer", "null"]},
+                                    "rotation": {"type": ["number", "null"]},
+                                },
+                                "required": ["asset_id", "start", "duration", "style", "animation"],
+                            },
+                        },
+                        "text": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "properties": {
+                                    "content": {"type": "string", "maxLength": 120},
+                                    "start": {"type": "number"},
+                                    "duration": {"type": "number"},
+                                    "style": {"type": "string", "enum": list(APPROVED_TEXT_STYLES)},
+                                    "animation": {"type": "string", "enum": list(APPROVED_ANIMATIONS)},
+                                    "x": {"type": ["integer", "null"]},
+                                    "y": {"type": ["integer", "null"]},
+                                    "max_width": {"type": ["integer", "null"]},
+                                    "font_size": {"type": ["integer", "null"]},
+                                },
+                                "required": ["content", "start", "duration", "style", "animation"],
+                            },
+                        },
+                        "charts": {"type": "array"},
+                        "lower_thirds": {"type": "array"},
+                    },
+                    "required": ["id", "start", "duration", "background", "subjects", "text", "charts", "lower_thirds"],
+                },
+            },
+        },
+        "required": ["project", "scenes"],
+    }
 
 
 def _fallback_scene_plan(
@@ -209,13 +377,27 @@ def _fallback_scene_plan(
     for idx, segment in enumerate(segments, start=1):
         asset_id = asset_ids[(idx - 1) % len(asset_ids)] if asset_ids else None
         bg: dict[str, Any] = {"type": "vox_background", "motion": "fade_in", "color": "#1a1a1a"}
-        if asset_id:
-            bg = {"type": "archival_photo", "asset_id": asset_id, "motion": "slow_push" if idx % 2 else "slow_pan_left"}
         if idx == len(segments):
             scene_duration = max(0.5, audio_duration - cursor)
         else:
             next_start = float(segments[idx]["start_seconds"])
             scene_duration = max(0.5, next_start - cursor)
+        subjects = []
+        if asset_id:
+            asset_type = assets.get(asset_id, {}).get("visual_type", "texture")
+            subjects.append(
+                {
+                    "asset_id": asset_id,
+                    "start": 0.55,
+                    "duration": max(0.5, scene_duration - 0.8),
+                    "style": "cutout" if asset_type == "cutout" else "paper_document",
+                    "animation": "collage_pop",
+                    "x": 1070 if idx % 2 else 980,
+                    "y": 165 if idx % 2 else 135,
+                    "width": 700 if asset_type == "cutout" else 760,
+                    "rotation": -3 if idx % 2 else 3,
+                }
+            )
         text = segment["text"].split(".")[0][:110]
         scenes.append(
             {
@@ -223,6 +405,7 @@ def _fallback_scene_plan(
                 "start": round(cursor, 3),
                 "duration": round(scene_duration, 3),
                 "background": bg,
+                "subjects": subjects,
                 "text": [
                     {
                         "content": text,
@@ -251,18 +434,19 @@ def _generate_scene_plan_with_claude(
     height: int,
     fps: int,
     model: str,
+    duration_limit: float | None = None,
 ) -> ScenePlan:
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is required for scene plan generation")
-    timing = _load_json(run_paths.timing_manifest)
+    timing = _limit_timing_payload(_load_json(run_paths.timing_manifest), duration_limit)
     assets = list(_asset_map(run_paths).values())
-    duration = _audio_duration_from_timing(run_paths)
+    duration = float(timing["audio_duration_seconds"])
     script = run_paths.script.read_text(encoding="utf-8")[:9000]
     context = {
         "project": {"width": width, "height": height, "fps": fps, "duration": duration},
-        "timing_segments": timing.get("segments", []),
-        "asset_manifest": assets,
+        "timing_segments": _compact_timing_segments(timing),
+        "asset_manifest": _compact_assets(assets),
         "narrative_mode": _narrative_mode(),
         "script_excerpt": script,
     }
@@ -272,15 +456,20 @@ def _generate_scene_plan_with_claude(
         "visual grammar of Vox YouTube videos. Follow these rules absolutely:\n\n"
         "TYPOGRAPHY:\n"
         "- Headlines must be SHORT (3-7 words max), UPPERCASE, left-aligned.\n"
-        "- Position all text in the lower-third zone: y between 780 and 900 for 1080p.\n"
+        "- Position headline text on the left or lower-left: x between 80 and 180, y between 620 and 850 for 1080p.\n"
         "- NEVER center text horizontally. Always anchor to the left at x=80-120.\n"
-        "- max_width must be at most 1100px so text does not span the full canvas.\n"
+        "- max_width must be at most 820px so it leaves room for collage subjects.\n"
         "- Use style='vox_headline' with animation='highlight_reveal' for every primary text item.\n"
         "- Do NOT use vox_caption or vox_stat_card unless the script explicitly states a number or quote.\n\n"
         "BACKGROUNDS:\n"
-        "- Use 'archival_photo' for EVERY scene that has an asset_id available.\n"
-        "- Alternate motion between 'slow_pan_left' and 'slow_pan_right' every scene. Use 'slow_push' rarely.\n"
-        "- Use 'vox_background' only when NO asset exists (dark solid fallback).\n\n"
+        "- Prefer 'vox_background' or 'paper_texture'. The base canvas should feel like a static Vox grid/paper desk.\n"
+        "- Do NOT use archival photos as full-bleed backgrounds unless there are no usable assets.\n\n"
+        "SUBJECT COLLAGE LAYER:\n"
+        "- Put the main visual asset in subjects[]. Use asset_manifest.visual_type to choose style.\n"
+        "- If visual_type is 'cutout', use style='cutout' and place it large on the right side.\n"
+        "- If visual_type is 'texture', use style='paper_document' or 'polaroid' and place it as a tilted framed document.\n"
+        "- Use x/y/width/rotation so subjects do not overlap the headline. A common layout is headline x=100/max_width=720 and subject x=980,width=760.\n"
+        "- Use animation='collage_pop' for subject pop-ins.\n\n"
         "SCENE TRANSITIONS:\n"
         "- Use 'hard_cut' as the primary transition. Avoid 'fade_in'/'fade_out' between scenes.\n"
         "- Reserve fades only for the very first and very last scene.\n\n"
@@ -293,19 +482,20 @@ def _generate_scene_plan_with_claude(
         "ASSET USAGE:\n"
         "- Use only asset_ids provided in the asset_manifest. Never invent asset_ids.\n"
         "- Distribute assets evenly; don't reuse the same asset_id twice in a row.\n\n"
-        "Output exactly one scene per timing segment using the create_scene_plan tool."
+        "Output exactly one scene per timing segment using the create_scene_plan tool. "
+        "The scenes array is required and must not be omitted."
     )
     tools = [
         {
             "name": "create_scene_plan",
             "description": "Create the validated Vox-style video scene plan.",
-            "input_schema": ScenePlan.model_json_schema(),
+            "input_schema": _scene_plan_tool_schema(),
         }
     ]
     client = Anthropic(api_key=api_key)
     message = client.messages.create(
         model=model,
-        max_tokens=6000,
+        max_tokens=12000,
         temperature=0.25,
         system=system,
         tools=tools,
@@ -314,7 +504,10 @@ def _generate_scene_plan_with_claude(
     )
     for block in getattr(message, "content", []) or []:
         if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == "create_scene_plan":
-            return _coerce_scene_plan_payload(getattr(block, "input", {}) or {}, timing, width, height, fps)
+            payload = getattr(block, "input", {}) or {}
+            if isinstance(payload, dict) and "scenes" not in payload:
+                logging.warning("Claude tool payload missing scenes; keys=%s stop_reason=%s", sorted(payload.keys()), getattr(message, "stop_reason", None))
+            return _coerce_scene_plan_payload(payload, timing, width, height, fps)
     text = _extract_anthropic_text(message)
     if text:
         return _coerce_scene_plan_payload(json.loads(text), timing, width, height, fps)
@@ -372,11 +565,12 @@ def _repair_scene_plan_payload(
         scene["start"] = round(cursor, 3)
         scene["duration"] = round(duration, 3)
         scene.setdefault("background", {"type": "vox_background", "motion": "fade_in", "color": "#1a1a1a"})
+        scene.setdefault("subjects", [])
         scene.setdefault("text", [])
         scene.setdefault("charts", [])
         scene.setdefault("lower_thirds", [])
 
-        for collection_name in ("text", "charts", "lower_thirds"):
+        for collection_name in ("subjects", "text", "charts", "lower_thirds"):
             items = scene.get(collection_name) or []
             if not isinstance(items, list):
                 scene[collection_name] = []
@@ -414,7 +608,58 @@ def _coerce_scene_plan_payload(
     return ScenePlan(**_repair_scene_plan_payload(_unwrap_scene_plan_payload(payload), timing, width, height, fps))
 
 
-def generate_scene_plan(run_paths: RunPaths, width: int, height: int, fps: int, model: str, force: bool = False) -> ScenePlan:
+def _clip_scene_items(items: list[dict[str, Any]], scene_duration: float) -> list[dict[str, Any]]:
+    clipped_items: list[dict[str, Any]] = []
+    for item in items:
+        item = dict(item)
+        start = max(0.0, float(item.get("start") or 0.0))
+        if start >= scene_duration:
+            continue
+        duration = max(0.05, float(item.get("duration") or min(2.0, scene_duration)))
+        if start + duration > scene_duration:
+            duration = max(0.05, scene_duration - start)
+        item["start"] = round(start, 3)
+        item["duration"] = round(duration, 3)
+        clipped_items.append(item)
+    return clipped_items
+
+
+def _limit_scene_plan(plan: ScenePlan, duration_limit: float | None) -> ScenePlan:
+    """Return a clipped plan for short test renders without changing scene_plan.json."""
+    if duration_limit is None:
+        return plan
+    if duration_limit <= 0:
+        raise ValueError("--duration must be greater than zero")
+    target_duration = min(float(duration_limit), plan.project.duration)
+    payload = _model_dump(plan)
+    payload["project"] = {**payload["project"], "duration": round(target_duration, 3)}
+    clipped_scenes: list[dict[str, Any]] = []
+    for scene in payload["scenes"]:
+        start = float(scene["start"])
+        if start >= target_duration:
+            break
+        end = min(start + float(scene["duration"]), target_duration)
+        scene_duration = round(max(0.05, end - start), 3)
+        clipped = dict(scene)
+        clipped["duration"] = scene_duration
+        for key in ("subjects", "text", "charts", "lower_thirds"):
+            clipped[key] = _clip_scene_items(clipped.get(key) or [], scene_duration)
+        clipped_scenes.append(clipped)
+    if not clipped_scenes:
+        raise ValueError(f"--duration {duration_limit} did not include any scenes")
+    payload["scenes"] = clipped_scenes
+    return ScenePlan(**payload)
+
+
+def generate_scene_plan(
+    run_paths: RunPaths,
+    width: int,
+    height: int,
+    fps: int,
+    model: str,
+    force: bool = False,
+    duration_limit: float | None = None,
+) -> ScenePlan:
     load_dotenv(dotenv_path=REPO_ROOT / ".env")
     plan_path = run_paths.run_dir / "scene_plan.json"
     if plan_path.exists() and not force:
@@ -422,20 +667,22 @@ def generate_scene_plan(run_paths: RunPaths, width: int, height: int, fps: int, 
         return ScenePlan(**_load_json(plan_path))
     if plan_path.exists() and force:
         logging.info("Regenerating scene plan via Claude: %s", plan_path)
-    timing = _load_json(run_paths.timing_manifest)
+    timing = _limit_timing_payload(_load_json(run_paths.timing_manifest), duration_limit)
     assets = _asset_map(run_paths)
     for attempt in range(2):
         try:
-            plan = _generate_scene_plan_with_claude(run_paths, width, height, fps, model)
+            plan = _generate_scene_plan_with_claude(run_paths, width, height, fps, model, duration_limit=duration_limit)
             _validate_assets(plan, assets)
-            _write_json(plan_path, _model_dump(plan))
+            if duration_limit is None:
+                _write_json(plan_path, _model_dump(plan))
             return plan
         except Exception as exc:
             logging.warning("Claude scene plan attempt %d failed: %s", attempt + 1, exc)
     logging.warning("Falling back to deterministic scene plan")
     plan = _fallback_scene_plan(timing=timing, assets=assets, width=width, height=height, fps=fps)
     _validate_assets(plan, assets)
-    _write_json(plan_path, _model_dump(plan))
+    if duration_limit is None:
+        _write_json(plan_path, _model_dump(plan))
     return plan
 
 
@@ -444,6 +691,9 @@ def _validate_assets(plan: ScenePlan, assets: dict[str, dict[str, Any]]) -> None
         bg = scene.background
         if bg.type == "archival_photo" and (not bg.asset_id or bg.asset_id not in assets):
             raise ValueError(f"{scene.id} references missing asset_id {bg.asset_id}")
+        for item in scene.subjects:
+            if item.asset_id not in assets:
+                raise ValueError(f"{scene.id} references missing subject asset_id {item.asset_id}")
 
 
 def _ensure_components():
@@ -493,6 +743,13 @@ def _asset_url_for_html(asset_path: str | Path, run_paths: RunPaths, composition
     if not p.is_absolute():
         p = (REPO_ROOT / p).resolve()
     run_assets = (run_paths.run_dir / "assets").resolve()
+    lexical_run_assets = (run_paths.run_dir / "assets").absolute()
+    try:
+        rel_inside_assets = p.relative_to(lexical_run_assets)
+        served_path = run_paths.run_dir / "html" / "assets" / rel_inside_assets
+        return os.path.relpath(served_path, composition_dir).replace(os.sep, "/")
+    except ValueError:
+        pass
     try:
         rel_inside_assets = p.resolve().relative_to(run_assets)
         served_path = run_paths.run_dir / "html" / "assets" / rel_inside_assets
@@ -515,15 +772,6 @@ def _render_background_content(
     composition_dir: Path,
 ) -> str:
     bg = scene.background
-    if bg.type == "archival_photo" and bg.asset_id:
-        asset = assets[bg.asset_id]
-        asset_path = _asset_url_for_html(asset.get("treated_path") or asset["local_path"], run_paths, composition_dir)
-        motion = html.escape(bg.motion)
-        return f"""
-<div class="clip scene background-scene" data-start="{scene.start}" data-duration="{scene.duration}" style="{_scene_style(scene)}">
-  <img class="archival-photo {motion}" src="{asset_path}" alt="" />
-  <div class="bg-readable-gradient"></div>
-</div>"""
     if bg.type == "paper_texture":
         texture = _asset_url_for_html(run_paths.run_dir / "assets" / "global" / "paper_texture.jpg", run_paths, composition_dir)
         opacity = bg.opacity if bg.opacity is not None else 0.07
@@ -531,11 +779,15 @@ def _render_background_content(
 <div class="clip scene background-scene" data-start="{scene.start}" data-duration="{scene.duration}" style="{_scene_style(scene)}">
   <div class="vox-background"></div>
   <div class="vox-paper-texture" style="background-image:url('{texture}');opacity:{opacity};"></div>
+  <div class="vox-grid-canvas"></div>
+  <div class="vox-vignette"></div>
 </div>"""
     color = html.escape(bg.color or "#1a1a1a")
     return f"""
 <div class="clip scene background-scene" data-start="{scene.start}" data-duration="{scene.duration}" style="{_scene_style(scene)}">
   <div class="vox-background" style="background:{color};"></div>
+  <div class="vox-grid-canvas"></div>
+  <div class="vox-vignette"></div>
 </div>"""
 
 
@@ -546,6 +798,65 @@ def _item_style(item: Any, default_x: int, default_y: int) -> str:
     font_size = getattr(item, "font_size", None)
     font = f"font-size:{font_size}px;" if font_size else ""
     return f"left:{x}px;top:{y}px;max-width:{max_width}px;{font}"
+
+
+def _subjects_for_scene(scene: Scene, assets: dict[str, dict[str, Any]]) -> list[SubjectItem]:
+    if scene.subjects:
+        return scene.subjects
+    if scene.background.type == "archival_photo" and scene.background.asset_id in assets:
+        asset = assets[scene.background.asset_id]
+        visual_type = asset.get("visual_type", "texture")
+        return [
+            SubjectItem(
+                asset_id=scene.background.asset_id,
+                start=0.55,
+                duration=max(0.5, scene.duration - 0.85),
+                style="cutout" if visual_type == "cutout" else "paper_document",
+                animation="collage_pop",
+                x=1020,
+                y=145,
+                width=760 if visual_type != "cutout" else 700,
+                rotation=-3,
+            )
+        ]
+    return []
+
+
+def _render_subject_content(
+    scene: Scene,
+    assets: dict[str, dict[str, Any]],
+    run_paths: RunPaths,
+    composition_dir: Path,
+) -> str:
+    parts: list[str] = []
+    for item in _subjects_for_scene(scene, assets):
+        asset = assets.get(item.asset_id)
+        if not asset:
+            continue
+        asset_path = _asset_url_for_html(asset.get("treated_path") or asset.get("local_path"), run_paths, composition_dir)
+        style = item.style
+        if asset.get("visual_type") == "cutout" and asset.get("subject_isolated"):
+            style = "cutout"
+        elif style == "cutout" and not asset.get("subject_isolated"):
+            style = "paper_document"
+        x = item.x if item.x is not None else 1040
+        y = item.y if item.y is not None else 150
+        width = item.width if item.width is not None else (700 if style == "cutout" else 760)
+        rotation = item.rotation if item.rotation is not None else -2
+        cls = f"subject-card subject-{html.escape(style)} {html.escape(item.animation)}"
+        source = html.escape((asset.get("source") or "").upper())
+        title = html.escape(asset.get("title") or asset.get("query") or "")
+        label = f'<div class="subject-source">{source}</div>' if source else ""
+        parts.append(
+            f"""
+<div class="clip scene-item {cls}" data-start="{scene.start + item.start}" data-duration="{item.duration}" style="left:{x}px;top:{y}px;width:{width}px;--subject-rotation:{rotation}deg;">
+  <div class="subject-inner">
+    <img src="{asset_path}" alt="{title}" />
+    {label}
+  </div>
+</div>"""
+        )
+    return "\n".join(parts)
 
 
 def _render_text_content(scene: Scene) -> str:
@@ -632,6 +943,9 @@ def _render_layer_html(
     if layer == "background":
         body = "\n".join(_render_background_content(scene, assets, run_paths, compositions_dir) for scene in plan.scenes)
         opaque = True
+    elif layer == "subjects":
+        body = "\n".join(_render_subject_content(scene, assets, run_paths, compositions_dir) for scene in plan.scenes)
+        opaque = False
     elif layer == "text":
         body = "\n".join(_render_text_content(scene) for scene in plan.scenes)
         opaque = False
@@ -652,14 +966,37 @@ def _render_layer_html(
     return path
 
 
+def _layer_has_content(layer: str, plan: ScenePlan, assets: dict[str, dict[str, Any]]) -> bool:
+    if layer in {"background", "text"}:
+        return True
+    if layer == "subjects":
+        return any(_subjects_for_scene(scene, assets) for scene in plan.scenes)
+    if layer == "charts":
+        return any(scene.charts for scene in plan.scenes)
+    if layer == "captions":
+        return False
+    return True
+
+
 def _check_hyperframes() -> None:
     if not shutil.which("npx"):
         raise RuntimeError("npx not found. Install Node.js >=18 before running HyperFrames.")
-    result = subprocess.run(["npx", "hyperframes", "--version"], capture_output=True, text=True)
+    env = os.environ.copy()
+    env["npm_config_yes"] = "true"
+    try:
+        result = subprocess.run(
+            ["npx", "--yes", "hyperframes", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Timed out probing HyperFrames with `npx --yes hyperframes --version`. Try `npx --yes hyperframes --version` manually once.") from exc
     if result.returncode != 0:
         raise RuntimeError(
             "HyperFrames CLI not found. Install it or make it available through npx. "
-            "Probe command failed: npx hyperframes --version"
+            f"Probe command failed: npx --yes hyperframes --version\n{result.stderr}"
         )
 
 
@@ -684,6 +1021,7 @@ def _run_hyperframes(html_path: Path, output_path: Path, duration: float, fps: i
         )
     cmd = [
         "npx",
+        "--yes",
         "hyperframes",
         "render",
         "-c",
@@ -754,18 +1092,6 @@ def _ffmpeg_color(value: str) -> str:
     return value
 
 
-def _scene_background_source(scene: Scene, assets: dict[str, dict[str, Any]]) -> Path | None:
-    if scene.background.type != "archival_photo" or not scene.background.asset_id:
-        return None
-    asset = assets.get(scene.background.asset_id)
-    if not asset:
-        return None
-    candidate = Path(asset.get("treated_path") or asset.get("local_path") or "")
-    if not candidate.is_absolute():
-        candidate = (REPO_ROOT / candidate).resolve()
-    return candidate if candidate.exists() else None
-
-
 def _render_background_ffmpeg(
     *,
     plan: ScenePlan,
@@ -777,106 +1103,44 @@ def _render_background_ffmpeg(
 ) -> dict[str, Any]:
     """Render the opaque background with FFmpeg instead of browser frame capture.
 
-    Backgrounds are still images or solid colors, so FFmpeg can assemble them much
-    faster than HyperFrames/Chrome while preserving exact scene durations.
+    The redesigned background is a fast static Vox grid/paper canvas. Images
+    live on the transparent subjects layer where collage motion belongs.
     """
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg not found; cannot render fast background layer")
 
-    temp_dir = output_path.parent / "_background_segments"
-    if temp_dir.exists():
-        shutil.rmtree(temp_dir)
-    temp_dir.mkdir(parents=True, exist_ok=True)
-
-    segment_paths: list[Path] = []
-    total = len(plan.scenes)
-    for index, scene in enumerate(plan.scenes, start=1):
-        segment_path = temp_dir / f"segment_{index:03d}.mp4"
-        source = _scene_background_source(scene, assets)
-        logging.info(
-            "Background segment %d/%d: %.2fs from %s",
-            index,
-            total,
-            scene.duration,
-            source.name if source else scene.background.type,
-        )
-        if source:
-            # Use zoompan for Ken Burns motion: slow zoom-out from 1.04x to 1.0x
-            zoom_frames = max(1, int(scene.duration * fps))
-            zoom_expr = f"zoom=if(eq(on\\,1)\\,1.04\\,max(1.0\\,zoom-0.04/{zoom_frames}))"
-            cmd = [
-                "ffmpeg",
-                "-y",
-                "-loop",
-                "1",
-                "-t",
-                f"{scene.duration:.3f}",
-                "-i",
-                str(source),
-                "-vf",
-                (
-                    f"scale={width * 2}:{height * 2}:force_original_aspect_ratio=increase,"
-                    f"crop={width * 2}:{height * 2},"
-                    f"{zoom_expr}:x=iw/2-(iw/zoom/2):y=ih/2-(ih/zoom/2):d={zoom_frames}:s={width}x{height}:fps={fps},"
-                    f"format=yuv420p"
-                ),
-                "-an",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                str(segment_path),
-            ]
-        else:
-            color = _ffmpeg_color(scene.background.color or "#1a1a1a")
-            cmd = [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "lavfi",
-                "-i",
-                f"color=c={color}:s={width}x{height}:r={fps}",
-                "-t",
-                f"{scene.duration:.3f}",
-                "-an",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                str(segment_path),
-            ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        segment_paths.append(segment_path)
-
-    concat_path = temp_dir / "concat.txt"
-    concat_path.write_text(
-        "".join(f"file '{_ffmpeg_escape_concat_path(path)}'\n" for path in segment_paths),
-        encoding="utf-8",
-    )
+    duration = plan.project.duration
+    color = _ffmpeg_color(plan.scenes[0].background.color or "#1a1a1a")
+    logging.info("Rendering one continuous %.2fs grid background color %s", duration, color)
     cmd = [
         "ffmpeg",
         "-y",
-        "-f",
-        "concat",
-        "-safe",
-        "0",
+        "-f", "lavfi",
         "-i",
-        str(concat_path),
-        "-c",
-        "copy",
+        f"color=c={color}:s={width}x{height}:r={fps}",
+        "-t",
+        f"{duration:.3f}",
+        "-vf",
+        (
+            "drawgrid=width=60:height=60:thickness=1:color=white@0.055,"
+            "vignette=PI/5:eval=frame,"
+            "format=yuv420p"
+        ),
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
         "-movflags",
         "+faststart",
         str(output_path),
     ]
     _run_command_with_heartbeat(cmd, label=f"FFmpeg {output_path.name}", output_path=output_path, timeout=900)
-    shutil.rmtree(temp_dir, ignore_errors=True)
-    return {"renderer": "ffmpeg", "segments": total}
+    return {"renderer": "ffmpeg", "mode": "single_grid", "segments": len(plan.scenes)}
 
 
 def _ffprobe_verify(path: Path, expected_fps: int, expected_duration: float, expected_width: int, expected_height: int) -> dict[str, Any]:
@@ -908,12 +1172,24 @@ def render_stems(
     fps: int = 30,
     width: int = 1920,
     height: int = 1080,
-    model: str = "claude-sonnet-4-5",
+    model: str = "claude-opus-4-8",
     regenerate_plan: bool = False,
     background_renderer: str = "ffmpeg",
+    duration_limit: float | None = None,
 ) -> RenderManifest:
     load_dotenv()
-    plan = generate_scene_plan(run_paths, width, height, fps, model, force=regenerate_plan)
+    full_plan = generate_scene_plan(
+        run_paths,
+        width,
+        height,
+        fps,
+        model,
+        force=regenerate_plan,
+        duration_limit=duration_limit,
+    )
+    plan = _limit_scene_plan(full_plan, duration_limit)
+    if duration_limit is not None:
+        logging.info("Rendering clipped %.2fs test from %.2fs scene plan", plan.project.duration, full_plan.project.duration)
     brand = _read_brand(run_paths)
     assets = _asset_map(run_paths)
     stems_dir = run_paths.run_dir / "rendered_stems"
@@ -921,11 +1197,12 @@ def render_stems(
 
     html_paths = {
         layer: _render_layer_html(layer=layer, plan=plan, run_paths=run_paths, assets=assets, brand=brand)
-        for layer in ("background", "text", "charts", "captions")
+        for layer in ("background", "subjects", "text", "charts", "captions")
     }
     duration = plan.project.duration
     stem_specs = {
         "background": (stems_dir / "background_layer.mp4", "mp4"),
+        "subjects": (stems_dir / "subjects_layer.webm", "webm"),
         "text": (stems_dir / "text_layer.webm", "webm"),
         "charts": (stems_dir / "charts_layer.webm", "webm"),
         "captions": (stems_dir / "captions_layer.webm", "webm"),
@@ -933,8 +1210,8 @@ def render_stems(
     probes: dict[str, Any] = {}
     stems: dict[str, Path] = {}
     for layer, (out_path, fmt) in stem_specs.items():
-        if layer == "captions":
-            logging.info("Skipping captions_layer.webm because captions are optional and no captions are generated yet")
+        if not _layer_has_content(layer, plan, assets):
+            logging.info("Skipping %s_layer because it has no generated content", layer)
             continue
         if out_path.exists():
             try:
@@ -980,6 +1257,7 @@ def render_stems(
             "fps": fps,
             "width": width,
             "height": height,
+            "duration_limit_seconds": duration_limit,
             "stems": {k: str(v) for k, v in stems.items()},
             "html": {k: str(v) for k, v in html_paths.items()},
             "ffprobe": probes,
@@ -997,6 +1275,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--regenerate-plan", action="store_true", help="Ignore existing scene_plan.json and ask Claude again")
     parser.add_argument("--plan-only", action="store_true", help="Generate/validate scene_plan.json without rendering stems")
+    parser.add_argument("--duration", type=float, default=None, help="Render only the first N seconds of the existing run")
     parser.add_argument(
         "--background-renderer",
         choices=("ffmpeg", "hyperframes"),
@@ -1020,7 +1299,15 @@ if __name__ == "__main__":
         dynamic_assets=run_dir / "assets" / "dynamic",
     )
     if args.plan_only:
-        plan = generate_scene_plan(paths, args.width, args.height, args.fps, args.model, force=args.regenerate_plan)
+        plan = generate_scene_plan(
+            paths,
+            args.width,
+            args.height,
+            args.fps,
+            args.model,
+            force=args.regenerate_plan,
+            duration_limit=args.duration,
+        )
         print(f"Scene plan OK: {paths.run_dir / 'scene_plan.json'} ({len(plan.scenes)} scenes)")
     else:
         render_stems(
@@ -1031,4 +1318,5 @@ if __name__ == "__main__":
             model=args.model,
             regenerate_plan=args.regenerate_plan,
             background_renderer=args.background_renderer,
+            duration_limit=args.duration,
         )
