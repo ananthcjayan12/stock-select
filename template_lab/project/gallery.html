@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Template Lab Gallery</title>
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/common.css">
+  </head>
+  <body class="gallery-body">
+    <main class="gallery-shell">
+      <h1>Template Lab</h1>
+      <div class="gallery-grid"></div>
+      <h2 class="preview-title"></h2>
+      <div><span class="duration-label"></span> · <a class="composition-link" href="compositions/editorial_title.html" target="_blank" rel="noreferrer">Open composition</a></div>
+      <div class="preview-wrap">
+        <iframe class="preview-frame" title="Composition preview"></iframe>
+      </div>
+      <div class="controls">
+        <button id="play" type="button">Play</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="restart" type="button">Restart</button>
+        <input id="seek" type="range" min="0" max="6" value="0" step="0.01" aria-label="Seek">
+        <span class="time-label">0.00s</span>
+        <select id="speed" aria-label="Playback speed">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+        </select>
+        <button id="debug" type="button">Debug</button>
+      </div>
+    </main>
+    <script type="module" src="js/preview_controls.js"></script>
+  </body>
+</html>

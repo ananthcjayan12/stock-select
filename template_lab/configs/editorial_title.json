@@ -1,0 +1,17 @@
+{
+  "id": "editorial_title",
+  "duration": 6.0,
+  "theme": "paper_editorial",
+  "variant": "timeline_frame",
+  "accent": "teal",
+  "hero_frame": 2.8,
+  "content": {
+    "line_1": "PICTURE A COURTROOM",
+    "line_2": "IN 2026",
+    "kicker": "A MEMORY-CHIP CASE",
+    "icon": "assets/gavel.svg"
+  },
+  "assets": [
+    "assets/paper_texture.svg"
+  ]
+}

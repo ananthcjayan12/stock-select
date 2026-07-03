@@ -1,0 +1,24 @@
+{
+  "name": "template_lab",
+  "version": "1.0.0",
+  "description": "Isolated HyperFrames/GSAP editorial-motion template lab.",
+  "private": true,
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "serve": "python3 scripts/serve_lab.py",
+    "render:draft": "python3 scripts/render_lab.py all --draft",
+    "render:golden": "python3 scripts/render_lab.py golden_reel --final",
+    "heroes": "python3 scripts/capture_hero_frames.py golden_reel",
+    "test": "python3 -m unittest discover -s tests"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "gsap": "3.12.5",
+    "hyperframes": "0.7.26"
+  }
+}

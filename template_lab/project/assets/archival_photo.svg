@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="250" viewBox="0 0 440 250">
+  <rect width="440" height="250" fill="#d2c6a9"/>
+  <filter id="n"><feTurbulence baseFrequency="0.08" numOctaves="3" seed="4"/><feColorMatrix type="saturate" values="0"/></filter>
+  <rect width="440" height="250" filter="url(#n)" opacity="0.25"/>
+  <g fill="#171714" opacity="0.62">
+    <rect x="36" y="136" width="368" height="58"/>
+    <rect x="68" y="74" width="48" height="62"/>
+    <rect x="142" y="52" width="48" height="84"/>
+    <rect x="216" y="88" width="48" height="48"/>
+    <rect x="290" y="60" width="48" height="76"/>
+  </g>
+  <text x="24" y="226" font-family="Arial,sans-serif" font-size="18" fill="#171714">ARCHIVAL FACTORY PHOTO · DEMO</text>
+</svg>

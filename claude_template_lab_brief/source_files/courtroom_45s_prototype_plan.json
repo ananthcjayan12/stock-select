@@ -1,0 +1,138 @@
+{
+  "project": {
+    "name": "courtroom_chipmakers_prototype",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "duration": 45.0,
+    "accent": "#2AAE9B",
+    "background": "#F3EFE6"
+  },
+  "asset_slots": {
+    "court_document": "Map to a court filing, legal document, or courtroom image",
+    "micron": "Map to a Micron logo, building, or chip image",
+    "samsung": "Map to a Samsung logo, building, or chip image",
+    "sk_hynix": "Map to an SK Hynix logo, building, or chip image",
+    "memory_chip": "Map to an isolated memory chip or semiconductor image"
+  },
+  "beats": [
+    {
+      "id": "beat_01",
+      "start": 0.0,
+      "duration": 4.5,
+      "template": "editorial_title",
+      "headline": "PICTURE A COURTROOM",
+      "subheadline": "IN 2026",
+      "actions": [
+        "headline_build",
+        "accent_underline_draw",
+        "dashed_frame_draw",
+        "slow_camera_push"
+      ]
+    },
+    {
+      "id": "beat_02",
+      "start": 4.5,
+      "duration": 6.0,
+      "template": "document_investigation",
+      "asset_slots": [
+        "court_document"
+      ],
+      "headline": "A CASE ABOUT MEMORY CHIPS",
+      "actions": [
+        "document_slide_in",
+        "paper_rotation_settle",
+        "highlight_box_draw",
+        "annotation_arrow_draw"
+      ]
+    },
+    {
+      "id": "beat_03",
+      "start": 10.5,
+      "duration": 7.0,
+      "template": "three_subject_collage",
+      "asset_slots": [
+        "micron",
+        "samsung",
+        "sk_hynix"
+      ],
+      "headline": "THREE CHIPMAKERS",
+      "actions": [
+        "cards_pop_sequentially",
+        "labels_slide_up",
+        "connection_lines_draw",
+        "camera_pan_right"
+      ]
+    },
+    {
+      "id": "beat_04",
+      "start": 17.5,
+      "duration": 6.5,
+      "template": "editorial_accusation",
+      "headline": "ACCUSED OF COLLUSION",
+      "actions": [
+        "headline_impact",
+        "redaction_bars_reveal",
+        "paper_grain_pulse",
+        "subjects_slow_drift"
+      ]
+    },
+    {
+      "id": "beat_05",
+      "start": 24.0,
+      "duration": 6.5,
+      "template": "timeline_evidence",
+      "asset_slots": [
+        "memory_chip"
+      ],
+      "headline": "SUPPLY IS EVERYTHING",
+      "actions": [
+        "timeline_draw",
+        "date_nodes_pop",
+        "chip_moves_along_timeline",
+        "annotation_labels_reveal"
+      ]
+    },
+    {
+      "id": "beat_06",
+      "start": 30.5,
+      "duration": 6.5,
+      "template": "document_zoom",
+      "asset_slots": [
+        "court_document"
+      ],
+      "headline": "JUNE 30, 2026",
+      "subheadline": "THE LAWSUIT LANDS",
+      "actions": [
+        "document_fill_screen",
+        "date_stamp_hit",
+        "highlight_sweep",
+        "zoom_to_evidence"
+      ]
+    },
+    {
+      "id": "beat_07",
+      "start": 37.0,
+      "duration": 8.0,
+      "template": "analogy_transition",
+      "headline": "THREE FARMERS",
+      "subheadline": "OWN ALL THE WHEAT",
+      "actions": [
+        "document_morph_to_paper_field",
+        "three_icons_enter",
+        "headline_build",
+        "transition_out"
+      ]
+    }
+  ],
+  "quality_rules": {
+    "minimum_text_hold_seconds": 2.0,
+    "minimum_asset_hold_seconds": 3.0,
+    "visual_change_interval_seconds": [
+      1.5,
+      4.0
+    ],
+    "maximum_simultaneous_primary_headlines": 1,
+    "all_item_times_are_relative_to_the_45_second_clip": true
+  }
+}

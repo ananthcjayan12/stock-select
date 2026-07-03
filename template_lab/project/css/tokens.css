@@ -1,0 +1,17 @@
+:root {
+  --paper: #f2efe4;
+  --paper-deep: #e7e1d0;
+  --paper-card: #fbf7ea;
+  --ink: #171714;
+  --muted-ink: #5e5b52;
+  --teal: #42b88b;
+  --teal-wash: #cde9dd;
+  --yellow: #f2d84b;
+  --orange: #e79a63;
+  --wood: #39251b;
+  --wood-light: #6b4937;
+  --shadow: rgba(23, 23, 20, 0.2);
+  --soft-shadow: 0 22px 42px rgba(23, 23, 20, 0.16);
+  --serif: Georgia, "Times New Roman", Times, serif;
+  --sans: Arial, Helvetica, sans-serif;
+}

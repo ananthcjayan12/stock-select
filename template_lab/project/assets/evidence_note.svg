@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150" viewBox="0 0 360 150">
+  <rect width="360" height="150" fill="#f7f1de"/>
+  <path d="M22 36H330M22 72H306M22 108H250" stroke="#171714" stroke-opacity="0.42" stroke-width="5"/>
+  <text x="22" y="128" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#42b88b">DISCOVERY NOTE</text>
+</svg>
