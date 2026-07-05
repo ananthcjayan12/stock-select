@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "roles": [
+    {"id": "chart_line", "allowed_sources": ["number_counter", "connection_line"], "allowed_targets": ["timeline_axis", "revenue_curve"]},
+    {"id": "timeline_axis", "allowed_sources": ["chart_line", "underline"], "allowed_targets": ["event_line", "document_edge"]},
+    {"id": "connection_line", "allowed_sources": ["node", "chip"], "allowed_targets": ["chart_line", "alleged_coordination"]},
+    {"id": "underline", "allowed_sources": ["headline", "annotation"], "allowed_targets": ["timeline_axis", "highlight_box"]},
+    {"id": "highlight_box", "allowed_sources": ["document", "number_counter"], "allowed_targets": ["warning_stamp", "annotation"]},
+    {"id": "paper_card", "allowed_sources": ["document", "photo"], "allowed_targets": ["document", "mask"]},
+    {"id": "number_counter", "allowed_sources": ["value"], "allowed_targets": ["chart_line", "object_scale"]},
+    {"id": "chip", "allowed_sources": ["semiconductor_chip"], "allowed_targets": ["network_node", "demand_symbol"]},
+    {"id": "document", "allowed_sources": ["legal_document"], "allowed_targets": ["warning_stamp", "timeline_interruption"]},
+    {"id": "warning_stamp", "allowed_sources": ["legal_event"], "allowed_targets": ["unresolved_tension"]},
+    {"id": "circle_node", "allowed_sources": ["company", "ai_node"], "allowed_targets": ["connection_line", "bottleneck"]},
+    {"id": "question_mark", "allowed_sources": ["valuation_gap", "risk"], "allowed_targets": ["unresolved_tension"]}
+  ],
+  "boundary_targets": {
+    "minimum_continuity_ratio": 0.5,
+    "no_reset_run_length": 3
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-semiconductor-chip">
+    <g data-part="pins" class="svg-ink-stroke"><path d="M210 310H90M210 410H90M210 510H90M210 610H90M790 310h120M790 410h120M790 510h120M790 610h120M310 210V90M410 210V90M510 210V90M610 210V90M310 790v120M410 790v120M510 790v120M610 790v120"/></g>
+    <rect data-part="package" class="svg-ink-fill" x="210" y="210" width="580" height="580" rx="58"/>
+    <rect data-part="core" class="svg-paper-fill" x="330" y="330" width="340" height="250" rx="24"/>
+    <path data-part="traces" class="svg-accent-stroke" d="M390 455h220M500 330v250"/>
+    <rect data-part="serial-zone" class="svg-highlight-fill" x="365" y="625" width="270" height="62"/>
+  </g>
+</svg>

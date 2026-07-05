@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg energy-oil-barrel">
+    <ellipse data-part="top" class="svg-paper-fill svg-ink-stroke" cx="500" cy="220" rx="230" ry="88"/>
+    <path data-part="body" class="svg-muted-fill svg-ink-stroke" d="M270 220v560c0 48 103 88 230 88s230-40 230-88V220"/>
+    <path data-part="bands" class="svg-ink-stroke" d="M270 395c0 48 103 88 230 88s230-40 230-88M270 615c0 48 103 88 230 88s230-40 230-88"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M430 270h140"/>
+  </g>
+</svg>

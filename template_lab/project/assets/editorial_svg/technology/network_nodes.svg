@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-network-nodes">
+    <path data-part="links" class="svg-accent-stroke" d="M270 310 500 500 720 285M500 500 260 700M500 500l260 210"/>
+    <g data-part="nodes" class="svg-paper-fill svg-ink-stroke"><circle cx="270" cy="310" r="88"/><circle cx="720" cy="285" r="88"/><circle cx="500" cy="500" r="105"/><circle cx="260" cy="700" r="82"/><circle cx="760" cy="710" r="82"/></g>
+    <circle data-part="hub" class="svg-highlight-fill" cx="500" cy="500" r="38"/>
+  </g>
+</svg>

@@ -1,0 +1,225 @@
+{
+  "version": "1.0",
+  "grammars": [
+    {
+      "id": "reveal_evidence",
+      "required_roles": ["evidence"],
+      "optional_roles": ["source", "annotation"],
+      "actions": ["reveal", "annotate", "highlight", "carry_to_next_scene"],
+      "compatible_shells": ["editorial_stage", "evidence_stage", "data_stage"],
+      "camera_patterns": ["locked_then_focus", "follow_target"],
+      "transitions": ["object_to_transition", "paper_wipe"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.9}
+    },
+    {
+      "id": "compare_values",
+      "required_roles": ["baseline", "result"],
+      "optional_roles": ["difference", "annotation"],
+      "actions": ["reveal", "count_to", "compare_values", "highlight", "transform_role"],
+      "compatible_shells": ["data_stage", "editorial_stage"],
+      "camera_patterns": ["locked_then_focus", "push_to_transition"],
+      "transitions": ["number_to_object", "object_to_transition"],
+      "timing": {"min_actions": 4, "final_action_after": 0.6, "readable_hold": 1.0}
+    },
+    {
+      "id": "count_and_break",
+      "required_roles": ["counter", "limit"],
+      "optional_roles": ["break_mark"],
+      "actions": ["count_to", "interrupt", "stamp", "highlight"],
+      "compatible_shells": ["data_stage", "full_frame_type_stage"],
+      "camera_patterns": ["locked_then_focus"],
+      "transitions": ["headline_takeover", "hard_cut"],
+      "timing": {"min_actions": 3, "final_action_after": 0.5, "readable_hold": 0.8}
+    },
+    {
+      "id": "trace_system",
+      "required_roles": ["source", "destination"],
+      "optional_roles": ["flow", "bottleneck"],
+      "actions": ["reveal", "draw_connection", "trace_path", "focus", "highlight"],
+      "compatible_shells": ["network_stage", "cause_effect_stage"],
+      "camera_patterns": ["follow_target", "controlled_parallax"],
+      "transitions": ["connection_to_axis", "object_to_transition"],
+      "timing": {"min_actions": 4, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "build_then_break",
+      "required_roles": ["system", "interruption"],
+      "optional_roles": ["damage", "stamp"],
+      "actions": ["reveal", "draw_connection", "interrupt", "stamp", "paper_cover"],
+      "compatible_shells": ["timeline_stage", "document_stage", "network_stage"],
+      "camera_patterns": ["locked_then_focus", "push_to_transition"],
+      "transitions": ["paper_wipe", "mask_through_object"],
+      "timing": {"min_actions": 4, "final_action_after": 0.62, "readable_hold": 0.9}
+    },
+    {
+      "id": "concentrate_nodes",
+      "required_roles": ["nodes", "hub"],
+      "optional_roles": ["flow"],
+      "actions": ["reveal", "draw_connection", "compress", "highlight", "transform_role"],
+      "compatible_shells": ["network_stage"],
+      "camera_patterns": ["follow_target", "push_to_transition"],
+      "transitions": ["collapse_to_symbol", "connection_to_axis"],
+      "timing": {"min_actions": 4, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "timeline_interruption",
+      "required_roles": ["timeline", "interruption"],
+      "optional_roles": ["document", "stamp"],
+      "actions": ["reveal", "trace_path", "interrupt", "stamp", "paper_cover"],
+      "compatible_shells": ["timeline_stage", "document_stage"],
+      "camera_patterns": ["camera_follow_axis", "locked_then_focus"],
+      "transitions": ["timeline_to_document", "paper_wipe"],
+      "timing": {"min_actions": 4, "final_action_after": 0.58, "readable_hold": 1.0}
+    },
+    {
+      "id": "document_annotation",
+      "required_roles": ["document", "annotation"],
+      "optional_roles": ["highlight", "stamp"],
+      "actions": ["reveal", "mask_reveal", "underline", "annotate", "stamp"],
+      "compatible_shells": ["document_stage", "evidence_stage"],
+      "camera_patterns": ["zoom_into_detail", "locked_then_focus"],
+      "transitions": ["paper_wipe", "object_to_transition"],
+      "timing": {"min_actions": 4, "final_action_after": 0.6, "readable_hold": 1.0}
+    },
+    {
+      "id": "zoom_into_detail",
+      "required_roles": ["object", "detail"],
+      "optional_roles": ["annotation"],
+      "actions": ["reveal", "focus", "scale", "annotate"],
+      "compatible_shells": ["editorial_stage", "document_stage", "evidence_stage"],
+      "camera_patterns": ["zoom_into_detail"],
+      "transitions": ["mask_through_object", "object_to_transition"],
+      "timing": {"min_actions": 3, "final_action_after": 0.5, "readable_hold": 0.8}
+    },
+    {
+      "id": "cause_and_effect",
+      "required_roles": ["cause", "effect"],
+      "optional_roles": ["flow", "constraint"],
+      "actions": ["reveal", "draw_connection", "trace_path", "replace_value", "highlight"],
+      "compatible_shells": ["cause_effect_stage", "network_stage", "data_stage"],
+      "camera_patterns": ["follow_target", "locked_then_focus"],
+      "transitions": ["connection_to_axis", "object_to_transition"],
+      "timing": {"min_actions": 4, "final_action_after": 0.56, "readable_hold": 0.8}
+    },
+    {
+      "id": "before_after",
+      "required_roles": ["before", "after"],
+      "optional_roles": ["divider"],
+      "actions": ["reveal", "move", "replace_value", "compare_values", "highlight"],
+      "compatible_shells": ["data_stage", "editorial_stage"],
+      "camera_patterns": ["locked_then_focus"],
+      "transitions": ["object_to_transition"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "question_then_reveal",
+      "required_roles": ["question", "answer"],
+      "optional_roles": ["evidence"],
+      "actions": ["reveal", "defocus", "reveal", "highlight", "collapse"],
+      "compatible_shells": ["full_frame_type_stage", "editorial_stage"],
+      "camera_patterns": ["locked_then_focus"],
+      "transitions": ["headline_takeover", "collapse_to_symbol"],
+      "timing": {"min_actions": 3, "final_action_after": 0.52, "readable_hold": 0.8}
+    },
+    {
+      "id": "object_transformation",
+      "required_roles": ["source", "result"],
+      "optional_roles": ["bridge"],
+      "actions": ["reveal", "move", "scale", "transform_role", "carry_to_next_scene"],
+      "compatible_shells": ["editorial_stage", "data_stage", "timeline_stage"],
+      "camera_patterns": ["follow_target", "push_to_transition"],
+      "transitions": ["object_to_transition", "number_to_object"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "network_bottleneck",
+      "required_roles": ["inputs", "bottleneck"],
+      "optional_roles": ["output"],
+      "actions": ["reveal", "draw_connection", "compress", "highlight", "transform_role"],
+      "compatible_shells": ["network_stage", "cause_effect_stage"],
+      "camera_patterns": ["follow_target", "push_to_transition"],
+      "transitions": ["connection_to_axis"],
+      "timing": {"min_actions": 4, "final_action_after": 0.6, "readable_hold": 0.8}
+    },
+    {
+      "id": "map_to_chart",
+      "required_roles": ["map", "chart"],
+      "optional_roles": ["axis"],
+      "actions": ["reveal", "trace_path", "transform_role", "draw_connection"],
+      "compatible_shells": ["map_stage", "data_stage"],
+      "camera_patterns": ["camera_follow_axis"],
+      "transitions": ["map_to_chart"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "chart_to_timeline",
+      "required_roles": ["chart", "timeline"],
+      "optional_roles": ["event"],
+      "actions": ["reveal", "trace_path", "transform_role", "interrupt"],
+      "compatible_shells": ["data_stage", "timeline_stage"],
+      "camera_patterns": ["camera_follow_axis"],
+      "transitions": ["chart_to_timeline"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "number_to_object",
+      "required_roles": ["number", "object"],
+      "optional_roles": ["label"],
+      "actions": ["count_to", "highlight", "transform_role", "carry_to_next_scene"],
+      "compatible_shells": ["data_stage", "editorial_stage"],
+      "camera_patterns": ["push_to_transition"],
+      "transitions": ["number_to_object"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "object_to_transition",
+      "required_roles": ["object", "next_role"],
+      "optional_roles": ["mask"],
+      "actions": ["focus", "scale", "carry_to_next_scene"],
+      "compatible_shells": ["editorial_stage", "timeline_stage", "data_stage"],
+      "camera_patterns": ["push_to_transition"],
+      "transitions": ["object_to_transition"],
+      "timing": {"min_actions": 3, "final_action_after": 0.5, "readable_hold": 0.6}
+    },
+    {
+      "id": "collapse_to_symbol",
+      "required_roles": ["objects", "symbol"],
+      "optional_roles": ["question"],
+      "actions": ["group", "compress", "collapse", "highlight"],
+      "compatible_shells": ["editorial_stage", "full_frame_type_stage"],
+      "camera_patterns": ["locked_then_focus"],
+      "transitions": ["collapse_to_symbol"],
+      "timing": {"min_actions": 3, "final_action_after": 0.58, "readable_hold": 1.0}
+    },
+    {
+      "id": "expand_from_symbol",
+      "required_roles": ["symbol", "objects"],
+      "optional_roles": ["labels"],
+      "actions": ["reveal", "expand", "split", "annotate"],
+      "compatible_shells": ["editorial_stage", "network_stage"],
+      "camera_patterns": ["controlled_parallax"],
+      "transitions": ["object_to_transition"],
+      "timing": {"min_actions": 3, "final_action_after": 0.55, "readable_hold": 0.8}
+    },
+    {
+      "id": "sequence_of_three",
+      "required_roles": ["first", "second", "third"],
+      "optional_roles": ["scanner", "summary"],
+      "actions": ["reveal", "reveal", "reveal", "trace_path", "collapse"],
+      "compatible_shells": ["editorial_stage", "timeline_stage"],
+      "camera_patterns": ["camera_follow_axis", "locked_then_focus"],
+      "transitions": ["collapse_to_symbol"],
+      "timing": {"min_actions": 5, "final_action_after": 0.6, "readable_hold": 1.0}
+    },
+    {
+      "id": "headline_takeover",
+      "required_roles": ["headline"],
+      "optional_roles": ["underline", "object"],
+      "actions": ["reveal", "underline", "scale", "paper_cover"],
+      "compatible_shells": ["full_frame_type_stage", "editorial_stage"],
+      "camera_patterns": ["locked_then_focus"],
+      "transitions": ["headline_takeover", "paper_wipe"],
+      "timing": {"min_actions": 3, "final_action_after": 0.48, "readable_hold": 0.8}
+    }
+  ]
+}

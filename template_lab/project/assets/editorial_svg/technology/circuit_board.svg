@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-circuit-board">
+    <rect data-part="board" class="svg-paper-fill svg-ink-stroke" x="165" y="165" width="670" height="670" rx="30"/>
+    <rect data-part="processor" class="svg-ink-fill" x="380" y="380" width="240" height="240" rx="24"/>
+    <g data-part="traces" class="svg-accent-stroke"><path d="M380 500H240M620 500h140M500 380V240M500 620v140M380 420H280v-95M620 580h110v95"/></g>
+    <g data-part="nodes" class="svg-highlight-fill"><circle cx="240" cy="500" r="24"/><circle cx="760" cy="500" r="24"/><circle cx="500" cy="240" r="24"/><circle cx="500" cy="760" r="24"/></g>
+  </g>
+</svg>

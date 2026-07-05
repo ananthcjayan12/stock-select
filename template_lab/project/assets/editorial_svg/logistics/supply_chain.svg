@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img">
+  <g class="editorial-svg logistics-supply-chain">
+    <g data-part="nodes" class="svg-paper-fill svg-ink-stroke"><circle cx="260" cy="450" r="95"/><circle cx="800" cy="450" r="120"/><circle cx="1340" cy="450" r="95"/></g>
+    <path data-part="links" class="svg-accent-stroke" d="M355 450h325M920 450h325"/>
+    <path data-part="bottleneck" class="svg-highlight-fill svg-ink-stroke" d="M735 310h130v280H735z"/>
+    <g data-part="markers" class="svg-ink-fill"><circle cx="260" cy="450" r="25"/><circle cx="800" cy="450" r="28"/><circle cx="1340" cy="450" r="25"/></g>
+  </g>
+</svg>

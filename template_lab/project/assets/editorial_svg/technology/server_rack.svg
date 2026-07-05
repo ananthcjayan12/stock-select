@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-server-rack">
+    <rect data-part="cabinet" class="svg-paper-fill svg-ink-stroke" x="260" y="130" width="480" height="740" rx="25"/>
+    <g data-part="servers" class="svg-muted-fill svg-ink-stroke"><rect x="315" y="210" width="370" height="95"/><rect x="315" y="350" width="370" height="95"/><rect x="315" y="490" width="370" height="95"/><rect x="315" y="630" width="370" height="95"/></g>
+    <g data-part="lights" class="svg-accent-fill"><circle cx="635" cy="258" r="14"/><circle cx="635" cy="398" r="14"/><circle cx="635" cy="538" r="14"/><circle cx="635" cy="678" r="14"/></g>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-silicon-wafer">
+    <circle data-part="wafer" class="svg-paper-fill svg-ink-stroke" cx="500" cy="500" r="350"/>
+    <path data-part="grid" class="svg-muted-stroke" d="M270 270l460 460M730 270 270 730M500 150v700M150 500h700M260 390h480M260 610h480"/>
+    <circle data-part="die" class="svg-accent-fill svg-ink-stroke" cx="500" cy="500" r="72"/>
+    <path data-part="notch" class="svg-highlight-fill" d="M440 835h120l-28 38h-64z"/>
+  </g>
+</svg>

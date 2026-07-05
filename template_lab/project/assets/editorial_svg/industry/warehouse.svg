@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg industry-warehouse">
+    <path data-part="shell" class="svg-paper-fill svg-ink-stroke" d="M130 395 500 185l370 210v405H130z"/>
+    <rect data-part="door" class="svg-muted-fill svg-ink-stroke" x="365" y="535" width="270" height="265"/>
+    <path data-part="door-lines" class="svg-ink-stroke" d="M365 600h270M365 665h270M500 535v265"/>
+    <rect data-part="accent" class="svg-accent-fill" x="195" y="445" width="610" height="32"/>
+  </g>
+</svg>

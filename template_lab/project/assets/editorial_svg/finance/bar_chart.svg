@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-bar-chart">
+    <path data-part="axis" class="svg-ink-stroke" d="M185 770h650M185 250v520"/>
+    <g data-part="bars" class="svg-ink-fill"><rect x="270" y="520" width="95" height="250"/><rect x="450" y="380" width="95" height="390"/><rect x="630" y="275" width="95" height="495"/></g>
+    <rect data-part="accent" class="svg-accent-fill" x="450" y="380" width="95" height="390"/>
+    <path data-part="grid" class="svg-muted-stroke" d="M185 365h650M185 500h650M185 635h650"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img">
+  <g class="editorial-svg technology-data-center">
+    <path data-part="building" class="svg-paper-fill svg-ink-stroke" d="M180 250h1040v450H180z"/>
+    <g data-part="server-bays" class="svg-muted-fill svg-ink-stroke"><rect x="280" y="335" width="120" height="275"/><rect x="460" y="335" width="120" height="275"/><rect x="640" y="335" width="120" height="275"/><rect x="820" y="335" width="120" height="275"/></g>
+    <path data-part="roof-line" class="svg-accent-stroke" d="M180 250h1040"/>
+    <path data-part="network" class="svg-highlight-stroke" d="M1030 370h180v160h-180"/>
+  </g>
+</svg>

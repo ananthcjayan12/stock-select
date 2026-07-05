@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg business-company-building">
+    <rect data-part="tower" class="svg-paper-fill svg-ink-stroke" x="260" y="175" width="360" height="655"/>
+    <rect data-part="wing" class="svg-muted-fill svg-ink-stroke" x="620" y="380" width="150" height="450"/>
+    <g data-part="windows" class="svg-ink-fill"><rect x="330" y="260" width="56" height="56"/><rect x="470" y="260" width="56" height="56"/><rect x="330" y="400" width="56" height="56"/><rect x="470" y="400" width="56" height="56"/><rect x="330" y="540" width="56" height="56"/><rect x="470" y="540" width="56" height="56"/></g>
+    <rect data-part="accent" class="svg-accent-fill" x="310" y="705" width="140" height="125"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg people-person-bust">
+    <circle data-part="head" class="svg-paper-fill svg-ink-stroke" cx="500" cy="315" r="155"/>
+    <path data-part="shoulders" class="svg-muted-fill svg-ink-stroke" d="M230 805c35-180 160-275 270-275s235 95 270 275z"/>
+    <path data-part="tie" class="svg-accent-fill svg-ink-stroke" d="M455 555h90l-35 190h-20z"/>
+    <path data-part="face" class="svg-ink-stroke" d="M440 320h1M560 320h1M450 390c40 30 70 30 105 0"/>
+  </g>
+</svg>

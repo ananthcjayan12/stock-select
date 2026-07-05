@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg news-microphone">
+    <rect data-part="mic-head" class="svg-paper-fill svg-ink-stroke" x="345" y="120" width="310" height="430" rx="150"/>
+    <path data-part="grille" class="svg-ink-stroke" d="M380 245h240M368 330h264M380 415h240"/>
+    <path data-part="stand" class="svg-ink-stroke" d="M500 560v245M350 805h300"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M285 420c0 145 95 235 215 235s215-90 215-235"/>
+  </g>
+</svg>

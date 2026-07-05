@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img">
+  <g class="editorial-svg logistics-cargo-ship">
+    <path data-part="hull" class="svg-ink-fill" d="M160 560h1120l-130 170H285z"/>
+    <g data-part="containers" class="svg-paper-fill svg-ink-stroke"><rect x="330" y="390" width="170" height="120"/><rect x="520" y="390" width="170" height="120"/><rect x="710" y="390" width="170" height="120"/><rect x="425" y="260" width="170" height="120"/><rect x="615" y="260" width="170" height="120"/></g>
+    <path data-part="bridge" class="svg-muted-fill svg-ink-stroke" d="M970 285h175v275H970z"/>
+    <path data-part="waves" class="svg-accent-stroke" d="M170 780c120-35 200 35 320 0s205 35 325 0 210 35 330 0"/>
+  </g>
+</svg>

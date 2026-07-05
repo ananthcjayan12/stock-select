@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-pie-chart">
+    <path data-part="slice-a" class="svg-accent-fill svg-ink-stroke" d="M500 500V180a320 320 0 0 1 300 430z"/>
+    <path data-part="slice-b" class="svg-highlight-fill svg-ink-stroke" d="M500 500 800 610a320 320 0 0 1-470 160z"/>
+    <path data-part="slice-c" class="svg-paper-fill svg-ink-stroke" d="M500 500 330 770A320 320 0 0 1 500 180z"/>
+    <circle data-part="center" class="svg-ink-fill" cx="500" cy="500" r="36"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg legal-evidence-folder">
+    <path data-part="back" class="svg-muted-fill svg-ink-stroke" d="M130 300h275l70 78h395v330H130z"/>
+    <path data-part="front" class="svg-paper-fill svg-ink-stroke" d="M100 405h800l-65 350H165z"/>
+    <rect data-part="label" class="svg-highlight-fill svg-ink-stroke" x="225" y="500" width="255" height="85"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M560 555h190"/>
+  </g>
+</svg>

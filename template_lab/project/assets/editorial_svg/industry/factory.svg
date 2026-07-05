@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg industry-factory">
+    <path data-part="building" class="svg-paper-fill svg-ink-stroke" d="M120 470 330 350v120l210-120v120h340v340H120z"/>
+    <g data-part="chimneys" class="svg-muted-fill svg-ink-stroke"><rect x="650" y="230" width="82" height="240"/><rect x="770" y="180" width="82" height="290"/></g>
+    <g data-part="windows" class="svg-ink-fill"><rect x="190" y="565" width="70" height="62"/><rect x="315" y="565" width="70" height="62"/><rect x="440" y="565" width="70" height="62"/><rect x="565" y="565" width="70" height="62"/></g>
+    <path data-part="smoke" class="svg-accent-stroke" d="M695 190c-60-45 30-80-25-125M815 145c-70-45 35-80-35-125"/>
+  </g>
+</svg>

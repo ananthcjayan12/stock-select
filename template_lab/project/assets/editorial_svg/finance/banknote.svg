@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-banknote">
+    <rect data-part="note" class="svg-paper-fill svg-ink-stroke" x="130" y="270" width="740" height="460" rx="18"/>
+    <circle data-part="seal" class="svg-highlight-fill svg-ink-stroke" cx="500" cy="500" r="110"/>
+    <g data-part="corners" class="svg-accent-stroke"><path d="M220 370h130M220 630h130M650 370h130M650 630h130"/></g>
+    <path data-part="pattern" class="svg-muted-stroke" d="M390 500c45-60 175-60 220 0"/>
+  </g>
+</svg>

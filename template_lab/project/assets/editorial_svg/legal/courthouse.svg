@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg legal-courthouse">
+    <path data-part="roof" class="svg-ink-fill" d="M140 340 500 150l360 190v55H140z"/>
+    <rect data-part="steps" class="svg-muted-fill svg-ink-stroke" x="160" y="760" width="680" height="80"/>
+    <g data-part="columns" class="svg-paper-fill svg-ink-stroke">
+      <rect x="225" y="410" width="82" height="330"/><rect x="380" y="410" width="82" height="330"/>
+      <rect x="538" y="410" width="82" height="330"/><rect x="693" y="410" width="82" height="330"/>
+    </g>
+    <rect data-part="accent" class="svg-accent-fill" x="250" y="345" width="500" height="24"/>
+  </g>
+</svg>

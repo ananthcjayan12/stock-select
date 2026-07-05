@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg technology-ai-brain">
+    <path data-part="brain" class="svg-paper-fill svg-ink-stroke" d="M310 720c-120-50-160-190-90-300-35-120 70-230 190-190 70-95 235-70 265 50 120 15 170 150 105 245 55 115-30 240-160 240z"/>
+    <g data-part="circuits" class="svg-accent-stroke"><path d="M370 350v140h110M590 330v145h-75M420 610h180"/></g>
+    <g data-part="nodes" class="svg-highlight-fill svg-ink-stroke"><circle cx="370" cy="350" r="24"/><circle cx="590" cy="330" r="24"/><circle cx="480" cy="490" r="24"/><circle cx="600" cy="610" r="24"/></g>
+  </g>
+</svg>

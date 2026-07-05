@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg legal-gavel">
+    <circle data-part="accent" class="svg-paper-fill svg-ink-stroke" cx="500" cy="500" r="390"/>
+    <g data-part="head" transform="rotate(-28 500 430)">
+      <rect class="svg-ink-fill" x="250" y="285" width="390" height="120" rx="24"/>
+      <rect class="svg-muted-fill svg-ink-stroke" x="205" y="250" width="95" height="190" rx="22"/>
+      <rect class="svg-muted-fill svg-ink-stroke" x="590" y="250" width="95" height="190" rx="22"/>
+    </g>
+    <g data-part="handle" transform="rotate(-28 500 530)">
+      <rect class="svg-ink-fill" x="465" y="390" width="82" height="360" rx="34"/>
+      <rect class="svg-accent-fill" x="360" y="725" width="300" height="54" rx="18"/>
+    </g>
+  </g>
+</svg>

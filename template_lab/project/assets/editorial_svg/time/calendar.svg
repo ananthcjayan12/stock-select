@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg time-calendar">
+    <rect data-part="page" class="svg-paper-fill svg-ink-stroke" x="170" y="190" width="660" height="610"/>
+    <rect data-part="header" class="svg-accent-fill svg-ink-stroke" x="170" y="190" width="660" height="135"/>
+    <g data-part="rings" class="svg-ink-stroke"><path d="M310 140v115M690 140v115"/></g>
+    <g data-part="grid" class="svg-muted-stroke"><path d="M260 430h480M260 540h480M260 650h480M370 375v360M500 375v360M630 375v360"/></g>
+    <rect data-part="marker" class="svg-highlight-fill" x="505" y="545" width="125" height="95"/>
+  </g>
+</svg>

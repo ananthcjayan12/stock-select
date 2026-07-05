@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg news-newspaper">
+    <rect data-part="paper" class="svg-paper-fill svg-ink-stroke" x="140" y="160" width="720" height="650"/>
+    <rect data-part="masthead" class="svg-ink-fill" x="210" y="235" width="450" height="68"/>
+    <rect data-part="photo-box" class="svg-muted-fill svg-ink-stroke" x="210" y="375" width="255" height="230"/>
+    <g data-part="columns" class="svg-ink-stroke"><path d="M520 380h245M520 455h210M520 530h245M210 675h555M210 735h455"/></g>
+    <path data-part="accent" class="svg-accent-stroke" d="M210 330h555"/>
+  </g>
+</svg>

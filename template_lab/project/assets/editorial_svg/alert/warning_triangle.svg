@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg alert-warning-triangle">
+    <path data-part="triangle" class="svg-highlight-fill svg-ink-stroke" d="M500 145 880 810H120z"/>
+    <path data-part="mark" class="svg-ink-stroke" d="M500 350v235"/>
+    <circle data-part="dot" class="svg-ink-fill" cx="500" cy="690" r="34"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M305 785h390"/>
+  </g>
+</svg>

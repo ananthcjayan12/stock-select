@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img">
+  <g class="editorial-svg logistics-freight-train">
+    <g data-part="cars" class="svg-paper-fill svg-ink-stroke"><rect x="170" y="350" width="315" height="210"/><rect x="515" y="350" width="315" height="210"/><rect x="860" y="350" width="315" height="210"/></g>
+    <path data-part="engine" class="svg-muted-fill svg-ink-stroke" d="M1185 300h230v260h-230z"/>
+    <g data-part="wheels" class="svg-ink-fill"><circle cx="270" cy="610" r="45"/><circle cx="590" cy="610" r="45"/><circle cx="930" cy="610" r="45"/><circle cx="1280" cy="610" r="45"/></g>
+    <path data-part="rail" class="svg-accent-stroke" d="M120 700h1320"/>
+  </g>
+</svg>

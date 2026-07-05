@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg legal-document">
+    <path data-part="page" class="svg-paper-fill svg-ink-stroke" d="M230 110h420l130 135v645H230z"/>
+    <path data-part="fold" class="svg-muted-fill svg-ink-stroke" d="M650 110v145h130"/>
+    <g data-part="lines" class="svg-ink-stroke">
+      <path d="M310 330h380M310 405h320M310 480h380M310 555h285M310 630h360"/>
+    </g>
+    <rect data-part="highlight" class="svg-highlight-fill" x="305" y="512" width="365" height="48"/>
+    <rect data-part="stamp" class="svg-accent-stroke" x="535" y="700" width="150" height="88"/>
+  </g>
+</svg>

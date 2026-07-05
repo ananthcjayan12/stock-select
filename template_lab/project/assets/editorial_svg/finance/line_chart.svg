@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-line-chart">
+    <path data-part="axis" class="svg-ink-stroke" d="M180 770h670M180 250v520"/>
+    <path data-part="line" class="svg-accent-stroke" d="M230 665 365 590 500 620 640 420 790 350"/>
+    <g data-part="nodes" class="svg-highlight-fill svg-ink-stroke"><circle cx="230" cy="665" r="28"/><circle cx="500" cy="620" r="28"/><circle cx="790" cy="350" r="28"/></g>
+    <path data-part="grid" class="svg-muted-stroke" d="M180 380h670M180 510h670M180 640h670"/>
+  </g>
+</svg>

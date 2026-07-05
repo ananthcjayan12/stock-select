@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg time-clock">
+    <circle data-part="face" class="svg-paper-fill svg-ink-stroke" cx="500" cy="500" r="330"/>
+    <g data-part="ticks" class="svg-ink-stroke"><path d="M500 215v75M500 710v75M215 500h75M710 500h75"/></g>
+    <path data-part="hands" class="svg-ink-stroke" d="M500 500V335M500 500l135 95"/>
+    <circle data-part="center" class="svg-accent-fill" cx="500" cy="500" r="34"/>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-balance-scale">
+    <path data-part="post" class="svg-ink-stroke" d="M500 220v520M330 740h340"/>
+    <path data-part="beam" class="svg-ink-stroke" d="M250 310h500"/>
+    <g data-part="pans" class="svg-paper-fill svg-ink-stroke"><path d="M210 510h230l-55 105H265z"/><path d="M560 510h230l-55 105H615z"/></g>
+    <g data-part="chains" class="svg-muted-stroke"><path d="M270 310l-60 200M430 310l10 200M570 310l-10 200M730 310l60 200"/></g>
+    <circle data-part="accent" class="svg-accent-fill" cx="500" cy="310" r="36"/>
+  </g>
+</svg>

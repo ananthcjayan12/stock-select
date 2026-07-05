@@ -1,112 +1,85 @@
 # Template Lab
 
-This is an isolated HyperFrames/GSAP motion-design lab for testing whether browser-rendered editorial templates can feel like a tactile documentary sequence. It is not connected to Claude scene planning, asset fetching, voiceover timing, or Modules 1-3.
+Isolated MAV v2 preview lab for fixed-SVG editorial videos. It is not connected to production Modules 1-3.
 
-## Install
+## What Remains
+
+- Claude-planned MAV v2 scene plans: `scene_plan_v2.json`
+- Interactive web previews: `compositions/master_v2.html`
+- Fixed local SVG library: `project/assets/editorial_svg/`
+- Renderer/runtime files under `project/css/`, `project/js/`, and `project/vendor/`
+- Motion grammar and continuity registries
+- Local validators and tests
+
+The old standalone procedural gallery, golden reel renders, HyperFrames render scripts, generated run folders, and contact-sheet artifacts were removed. See `CLEANUP_SCAN.md`.
+
+## Paid API Rule
+
+Do not run Claude, ElevenLabs, Gemini, or any other paid/external API path unless the user explicitly confirms that exact run.
+
+The generator enforces this with `--confirm-paid-api`. Existing cached runs should be repaired, rebuilt, or inspected locally instead of rerunning paid steps.
+
+## Generate A Live MAV V2 Preview
+
+From the repo root:
 
 ```bash
-cd template_lab
-python3 scripts/make_sample_assets.py
-PATH="$HOME/.nvm/versions/node/v22.9.0/bin:$PATH" npm install
+python3 template_lab/scripts/mav_generate.py \
+  --run-id memory-chip-live-003 \
+  --choreography-v2 \
+  --use-claude \
+  --use-elevenlabs \
+  --confirm-paid-api \
+  --claude-plan-repair
 ```
 
-Node 20 or newer is required. The render scripts prefer the local nvm Node v22.9.0 path when it exists because older `/usr/local/bin/node` builds can fail inside HyperFrames dependencies.
+This reads the same root pipeline inputs as `writer.py` / `voiceover.py`:
+
+- `current_target.txt`
+- `raw_numbers.json`
+- `grounded_research.txt`
+
+The output is:
+
+```text
+template_lab/runs/<run-id>/
+  narration.json
+  voiceover.mp3
+  audio_alignment.json
+  audio_timing.json
+  scene_plan_v2.candidate.json
+  scene_plan_v2.json
+  preview_manifest_v2.json
+  compositions/master_v2.html
+  validation/
+```
 
 ## Preview
 
 ```bash
-cd template_lab
-python3 scripts/serve_lab.py
+python3 template_lab/scripts/serve_lab.py --port 8766
 ```
 
-Open `http://127.0.0.1:8765/gallery.html`. The gallery includes template cards, an embedded preview frame, play/pause/restart, direct GSAP seeking, speed controls, a debug overlay toggle, safe-area guides, object outlines, and links to each standalone composition.
+Open:
 
-## Render
+```text
+http://127.0.0.1:8766/runs/<run-id>/compositions/master_v2.html
+```
 
-Draft renders are `1280x720` at `15fps`; final renders are `1920x1080` at `30fps`.
+## Local-Only Rebuild/QA
+
+These commands do not call paid APIs:
 
 ```bash
-python3 scripts/render_lab.py editorial_title --draft
-python3 scripts/render_lab.py document_investigation --draft
-python3 scripts/render_lab.py three_subject_collage --draft
-python3 scripts/render_lab.py golden_reel --final
-python3 scripts/render_lab.py all --draft
+python3 template_lab/scripts/mav_build_preview.py --run-id <run-id> --v2
+python3 template_lab/scripts/mav_layout_qa.py --run-id <run-id>
+python3 -m unittest discover -s template_lab/tests
 ```
-
-Outputs go to `renders/draft/` or `renders/final/`. HyperFrames logs are saved under `renders/logs/`.
-
-## Hero Frames
-
-```bash
-python3 scripts/capture_hero_frames.py editorial_title --draft
-python3 scripts/capture_hero_frames.py document_investigation --draft
-python3 scripts/capture_hero_frames.py three_subject_collage --draft
-python3 scripts/capture_hero_frames.py golden_reel
-```
-
-Frames are written under `renders/hero_frames/<template>/`.
-
-## Configs
-
-Each composition has a small config in `configs/`. Validation checks the composition ID, duration, required content fields, allowed variants, local asset existence, hero-frame timing, and absence of remote URLs.
-
-To add a new template later:
-
-1. Add a config JSON in `configs/`.
-2. Add an HTML composition in `project/compositions/`.
-3. Register the template in `project/js/template_registry.js` and `scripts/lab_common.py`.
-4. Reuse primitives from `project/js/motion_primitives.js`.
-5. Add local assets under `project/assets/`.
-6. Render a draft and capture a hero frame before considering integration.
-
-## Visual Checklist
-
-Static composition:
-
-- Hero frame looks complete when paused.
-- Hierarchy is obvious within one second.
-- Text is readable.
-- Layout is asymmetric but balanced.
-- It avoids a dashboard or presentation look.
-- Paper, documents, and cards feel tactile.
-
-Motion:
-
-- Something meaningful changes every few seconds.
-- Entrances, readable holds, and exits are present.
-- Movement does not interfere with reading.
-- Overshoot is restrained.
-- Camera movement is subtle.
-- Transitions use paper wipes or hard editorial cuts, not slideshow dissolves.
-
-Technical:
-
-- Browser seeking moves the GSAP master timeline directly.
-- Assets load locally.
-- Animation reaches the full declared duration.
-- FFprobe dimensions, fps, and duration match the selected profile.
-- No runtime CDN scripts or remote asset URLs.
-- Text does not overflow in 16:9 draft or final output.
-
-## Known Limitations
-
-The subject and document imagery are generated SVG placeholders, not real archival sources. The motion language is intentionally stronger than the visual source fidelity. The golden reel proves continuity across the three required templates, but it is not a 45-second production assembly and does not include audio.
 
 ## Isolation
 
-This folder is additive. It does not import or modify `module_1_assets.py`, `module_2_render.py`, or `module_3_timeline.py`. The lab uses local configs, local generated assets, one integrated HTML composition per template, and its own render scripts so production scene planning and timeline export remain untouched.
+This folder is additive. It does not import or modify:
 
-## Verification Commands Used
-
-```bash
-python3 scripts/make_sample_assets.py
-python3 -m unittest discover -s tests
-python3 scripts/render_lab.py all --draft
-python3 scripts/render_lab.py golden_reel --final
-python3 scripts/capture_hero_frames.py editorial_title --draft
-python3 scripts/capture_hero_frames.py document_investigation --draft
-python3 scripts/capture_hero_frames.py three_subject_collage --draft
-python3 scripts/capture_hero_frames.py golden_reel
-python3 scripts/verify_renders.py --profile draft
-TEMPLATE_LAB_RENDER_TESTS=1 python3 -m unittest discover -s tests
-```
+- `module_1_assets.py`
+- `module_2_render.py`
+- `module_3_timeline.py`

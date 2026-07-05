@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg business-handshake">
+    <path data-part="left-hand" class="svg-paper-fill svg-ink-stroke" d="M125 520 330 375l185 145-105 132-140-92-95 82z"/>
+    <path data-part="right-hand" class="svg-muted-fill svg-ink-stroke" d="M875 515 665 365 480 520l108 132 145-98 96 82z"/>
+    <path data-part="grip" class="svg-highlight-fill svg-ink-stroke" d="M405 525 505 440l100 88-105 115z"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M290 690h420"/>
+  </g>
+</svg>

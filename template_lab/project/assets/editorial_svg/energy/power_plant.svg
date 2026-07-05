@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg energy-power-plant">
+    <path data-part="towers" class="svg-paper-fill svg-ink-stroke" d="M225 810 285 235h165l60 575zM545 810l55-470h150l55 470z"/>
+    <path data-part="steam" class="svg-muted-stroke" d="M330 190c-75-45 55-80-25-130M665 300c-75-45 55-80-25-130"/>
+    <rect data-part="base" class="svg-ink-fill" x="145" y="790" width="710" height="55"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M275 610h210M585 630h190"/>
+  </g>
+</svg>

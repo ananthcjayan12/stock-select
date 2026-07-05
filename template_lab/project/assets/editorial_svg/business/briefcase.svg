@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg business-briefcase">
+    <rect data-part="case" class="svg-paper-fill svg-ink-stroke" x="155" y="330" width="690" height="430" rx="28"/>
+    <path data-part="handle" class="svg-ink-stroke" d="M380 330v-90h240v90"/>
+    <path data-part="seam" class="svg-muted-stroke" d="M155 500h690"/>
+    <rect data-part="clasp" class="svg-accent-fill svg-ink-stroke" x="455" y="470" width="90" height="70"/>
+  </g>
+</svg>

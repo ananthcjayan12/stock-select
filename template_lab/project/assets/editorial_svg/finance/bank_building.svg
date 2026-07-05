@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-bank-building">
+    <path data-part="roof" class="svg-ink-fill" d="M160 320 500 165l340 155v55H160z"/>
+    <g data-part="columns" class="svg-paper-fill svg-ink-stroke"><rect x="245" y="405" width="80" height="320"/><rect x="460" y="405" width="80" height="320"/><rect x="675" y="405" width="80" height="320"/></g>
+    <rect data-part="base" class="svg-muted-fill svg-ink-stroke" x="175" y="735" width="650" height="80"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M250 350h500"/>
+  </g>
+</svg>

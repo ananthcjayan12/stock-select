@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg people-crowd">
+    <g data-part="heads" class="svg-paper-fill svg-ink-stroke"><circle cx="300" cy="340" r="95"/><circle cx="500" cy="280" r="115"/><circle cx="700" cy="340" r="95"/></g>
+    <g data-part="bodies" class="svg-muted-fill svg-ink-stroke"><path d="M150 760c35-160 115-250 250-250s215 90 250 250z"/><path d="M350 770c35-185 120-290 300-290s265 105 300 290z"/></g>
+    <path data-part="accent" class="svg-accent-stroke" d="M265 835h470"/>
+  </g>
+</svg>

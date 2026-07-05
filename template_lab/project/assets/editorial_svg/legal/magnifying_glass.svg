@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg legal-magnifying-glass">
+    <circle data-part="lens" class="svg-paper-fill svg-ink-stroke" cx="420" cy="405" r="220"/>
+    <path data-part="handle" class="svg-ink-stroke" d="M575 565 800 790" stroke-width="95" stroke-linecap="round"/>
+    <path data-part="glare" class="svg-accent-stroke" d="M320 300c70-55 155-48 220 12"/>
+    <circle data-part="focus" class="svg-highlight-fill" cx="430" cy="420" r="60"/>
+  </g>
+</svg>

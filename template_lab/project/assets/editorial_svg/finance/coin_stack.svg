@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg finance-coin-stack">
+    <g data-part="coins" class="svg-highlight-fill svg-ink-stroke">
+      <ellipse cx="500" cy="295" rx="260" ry="92"/><path d="M240 295v300c0 52 116 94 260 94s260-42 260-94V295"/>
+      <path d="M240 395c0 52 116 94 260 94s260-42 260-94M240 505c0 52 116 94 260 94s260-42 260-94"/>
+    </g>
+    <path data-part="accent" class="svg-accent-stroke" d="M390 285h220"/>
+    <path data-part="shadow" class="svg-muted-fill" d="M240 705c85 58 440 58 520 0v45H240z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg world-globe">
+    <circle data-part="sphere" class="svg-paper-fill svg-ink-stroke" cx="500" cy="500" r="340"/>
+    <path data-part="longitude" class="svg-muted-stroke" d="M500 160c-150 160-150 520 0 680M500 160c150 160 150 520 0 680M160 500h680"/>
+    <path data-part="continents" class="svg-highlight-fill svg-ink-stroke" d="M330 310 455 270l85 70-60 90-135 20zM590 530l160-35 45 100-85 95-145-45z"/>
+    <path data-part="accent" class="svg-accent-stroke" d="M260 735c140 90 330 115 510 0"/>
+  </g>
+</svg>

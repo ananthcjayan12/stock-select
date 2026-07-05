@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg industry-mine">
+    <path data-part="mountain" class="svg-muted-fill svg-ink-stroke" d="M105 780 330 360l135 170 165-275 265 525z"/>
+    <path data-part="tunnel" class="svg-paper-fill svg-ink-stroke" d="M390 780V655c0-70 55-125 125-125s125 55 125 125v125z"/>
+    <path data-part="rails" class="svg-accent-stroke" d="M410 780 500 600 590 780M345 780h310"/>
+    <circle data-part="lamp" class="svg-highlight-fill svg-ink-stroke" cx="500" cy="500" r="44"/>
+  </g>
+</svg>

@@ -5,3 +5,5 @@ voiceover_chunks/
 voiceover_sample.mp3
 voiceover_full.mp3
 runs
+renders
+/.playwright-cli

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img">
+  <g class="editorial-svg commodity-wheat-bundle">
+    <g data-part="stalks" class="svg-ink-stroke"><path d="M500 820V190M405 820 470 240M595 820 530 240"/></g>
+    <g data-part="grain" class="svg-highlight-fill svg-ink-stroke"><ellipse cx="455" cy="290" rx="55" ry="30" transform="rotate(-35 455 290)"/><ellipse cx="545" cy="290" rx="55" ry="30" transform="rotate(35 545 290)"/><ellipse cx="425" cy="405" rx="55" ry="30" transform="rotate(-35 425 405)"/><ellipse cx="575" cy="405" rx="55" ry="30" transform="rotate(35 575 405)"/><ellipse cx="390" cy="520" rx="55" ry="30" transform="rotate(-35 390 520)"/><ellipse cx="610" cy="520" rx="55" ry="30" transform="rotate(35 610 520)"/></g>
+    <path data-part="tie" class="svg-accent-stroke" d="M335 660c120 65 210 65 330 0"/>
+  </g>
+</svg>
