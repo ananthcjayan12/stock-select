@@ -1,0 +1,121 @@
+{
+  "version": "2.0",
+  "description": "Runtime prompt-to-provider/model mapping for the MAV Template Lab pipeline. Gemini is the default low-cost provider; Claude remains available through provider overrides.",
+  "tasks": {
+    "script_structure": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-sonnet-5"
+      },
+      "effort": "medium",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_SCRIPT_STRUCTURE_PROVIDER",
+      "env_var": "MAV_SCRIPT_STRUCTURE_MODEL",
+      "prompt_files": [
+        "script_structure.system.txt",
+        "script_structure.user.txt"
+      ],
+      "used_in": "scripts/mav_script.py generate_narration phase 1",
+      "output_artifact": "story_skeleton.json",
+      "rerun_from_step": 2
+    },
+    "script_writing": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-opus-4-8"
+      },
+      "effort": "high",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_SCRIPT_WRITING_PROVIDER",
+      "env_var": "MAV_SCRIPT_WRITING_MODEL",
+      "prompt_files": [
+        "script_writing.system.txt",
+        "script_writing.user.txt"
+      ],
+      "used_in": "scripts/mav_script.py generate_narration phase 2",
+      "output_artifact": "narration.json",
+      "rerun_from_step": 2
+    },
+    "scene_architect": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-opus-4-8"
+      },
+      "effort": "high",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_SCENE_ARCHITECT_PROVIDER",
+      "env_var": "MAV_SCENE_ARCHITECT_MODEL",
+      "prompt_files": [
+        "scene_architect.system.txt",
+        "scene_architect.user.txt",
+        "vox_reference_rules.txt"
+      ],
+      "used_in": "scripts/mav_plan.py plan_choreography_scenes phase 1",
+      "output_artifact": "scene_outline.json",
+      "rerun_from_step": 5
+    },
+    "motion_director": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-opus-4-8"
+      },
+      "effort": "high",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_MOTION_DIRECTOR_PROVIDER",
+      "env_var": "MAV_MOTION_DIRECTOR_MODEL",
+      "prompt_files": [
+        "motion_director.system.txt",
+        "motion_director.user.txt"
+      ],
+      "used_in": "scripts/mav_plan.py plan_choreography_scenes phase 2",
+      "output_artifact": "scene_choreography.json",
+      "rerun_from_step": 5
+    },
+    "asset_placer": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-opus-4-8"
+      },
+      "effort": "high",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_ASSET_PLACER_PROVIDER",
+      "env_var": "MAV_ASSET_PLACER_MODEL",
+      "prompt_files": [
+        "asset_placer.system.txt",
+        "asset_placer.user.txt"
+      ],
+      "used_in": "scripts/mav_plan.py plan_choreography_scenes phase 3",
+      "output_artifact": "scene_plan_v2.candidate.json",
+      "rerun_from_step": 5
+    },
+    "plan_repair": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-sonnet-5"
+      },
+      "effort": "medium",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_PLAN_REPAIR_PROVIDER",
+      "env_var": "MAV_PLAN_REPAIR_MODEL",
+      "prompt_files": [
+        "plan_repair.system.txt",
+        "plan_repair.user.txt"
+      ],
+      "used_in": "scripts/mav_plan.py repair_choreography_scenes_with_model",
+      "output_artifact": "scene_plan_v2.repair_candidate.json",
+      "rerun_from_step": 6
+    }
+  }
+}

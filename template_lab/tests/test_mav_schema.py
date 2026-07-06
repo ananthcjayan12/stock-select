@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -28,17 +29,129 @@ class MavSchemaTest(unittest.TestCase):
     def test_run_input_validates(self) -> None:
         self.assertEqual(validate_run_input(self.sample_input()), [])
 
-    def test_deterministic_narration_validates(self) -> None:
+    def sample_narration(self) -> dict:
+        paragraphs = [
+            {
+                "id": f"paragraph_{index:02d}",
+                "beat_label": "beat",
+                "text": "Memory demand is no longer a background detail because AI servers turn capacity into pricing power.",
+                "claim_ids": [],
+            }
+            for index in range(1, 7)
+        ]
+        plain = " ".join(item["text"] for item in paragraphs)
+        return {
+            "title": "Memory Bottleneck",
+            "target_duration_seconds": 50,
+            "spoken_word_count": 126,
+            "paragraphs": paragraphs,
+            "elevenlabs_narration": plain,
+        }
+
+    def test_narration_requires_model(self) -> None:
         payload = self.sample_input()
-        narration = generate_narration(payload)
-        self.assertEqual(validate_narration(narration, payload), [])
+        with self.assertRaisesRegex(RuntimeError, "requires --use-model"):
+            generate_narration(payload)
 
     def test_unknown_claim_id_fails(self) -> None:
         payload = self.sample_input()
-        narration = generate_narration(payload)
+        narration = self.sample_narration()
         narration["paragraphs"][0]["claim_ids"] = ["missing_fact"]
         violations = validate_narration(narration, payload)
         self.assertTrue(any(v.code == "UNKNOWN_CLAIM_ID" for v in violations))
+
+    def test_dotted_claim_id_uses_known_root(self) -> None:
+        payload = self.sample_input()
+        payload["facts"].append({"id": "raw_numbers", "text": "Structured numbers."})
+        narration = self.sample_narration()
+        narration["paragraphs"][0]["claim_ids"] = ["raw_numbers.currentPrice"]
+        violations = validate_narration(narration, payload)
+        self.assertFalse(any(v.code == "UNKNOWN_CLAIM_ID" for v in violations))
+
+    def test_prompt_loading(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from prompts import list_prompts, load
+
+        names = list_prompts()
+        self.assertIn("script_structure.system", names)
+        self.assertIn("scene_architect.system", names)
+        self.assertIn("vox_reference_rules", names)
+
+        text = load("script_structure.user", topic="TEST_TOPIC")
+        self.assertIn("TEST_TOPIC", text)
+        self.assertNotIn("{topic}", text)
+
+        text = load("script_structure.user")
+        self.assertIn("{topic}", text)
+
+        motion_text = load(
+            "motion_director.system",
+            scene_shells="editorial_stage",
+            motion_grammars_summary="cause_and_effect",
+            continuity_roles="chart_line",
+        )
+        self.assertIn('"scenes"', motion_text)
+
+    def test_prompt_model_mapping(self) -> None:
+        from mav_models import configured_models, model_config_for_task
+
+        models = configured_models()
+        expected = {
+            "script_structure": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_SCRIPT_STRUCTURE_MODEL"),
+            "script_writing": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCRIPT_WRITING_MODEL"),
+            "scene_architect": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCENE_ARCHITECT_MODEL"),
+            "motion_director": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_MOTION_DIRECTOR_MODEL"),
+            "asset_placer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_ASSET_PLACER_MODEL"),
+            "plan_repair": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_PLAN_REPAIR_MODEL"),
+        }
+        for task, (provider, model, anthropic_model, env_var) in expected.items():
+            self.assertIn(task, models)
+            self.assertEqual(models[task]["provider"], provider)
+            self.assertEqual(models[task]["model"], model)
+            self.assertEqual(models[task]["provider_models"]["anthropic"], anthropic_model)
+            self.assertEqual(models[task]["env_var"], env_var)
+            self.assertEqual(models[task]["max_tokens"], 64000)
+            self.assertTrue(models[task]["prompt_files"])
+
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(model_config_for_task("asset_placer").provider, "gemini")
+        with patch.dict("os.environ", {"MAV_MODEL_PROVIDER": "anthropic"}, clear=True):
+            resolved = model_config_for_task("asset_placer")
+            self.assertEqual(resolved.provider, "anthropic")
+            self.assertEqual(resolved.model, "claude-opus-4-8")
+
+    def test_local_repair_headline_truncation(self) -> None:
+        plan = {"scenes": [{"id": "s1", "display_text": {"headline": "This Is A Very Long Headline That Exceeds Six Words Limit", "support": ""}}]}
+        from mav_plan import local_repair
+        from mav_schema import Violation
+
+        violations = [Violation("EDITORIAL_HEADLINE_TOO_LONG", "too long", scene_id="s1")]
+        repaired, remaining = local_repair(plan, violations)
+        headline = repaired["scenes"][0]["display_text"]["headline"]
+        self.assertLessEqual(len(headline.split()), 6)
+        self.assertEqual(remaining, [])
+
+    def test_local_repair_converts_absolute_action_times(self) -> None:
+        from mav_plan import local_repair
+        from mav_schema import Violation
+
+        plan = {
+            "scenes": [
+                {
+                    "id": "s1",
+                    "start": 10.0,
+                    "duration": 5.0,
+                    "actions": [
+                        {"at": 11.25, "action": "reveal", "target": "a"},
+                        {"at": 14.5, "action": "annotate", "target": "a"},
+                    ],
+                }
+            ]
+        }
+        violations = [Violation("ACTION_OUT_OF_RANGE", "absolute times", scene_id="s1")]
+        repaired, remaining = local_repair(plan, violations)
+        self.assertEqual([item["at"] for item in repaired["scenes"][0]["actions"]], [1.25, 4.5])
+        self.assertEqual(remaining, [])
 
 
 if __name__ == "__main__":

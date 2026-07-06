@@ -1,0 +1,27 @@
+Repair this candidate scene plan using the exact violations below.
+
+Violations:
+{violations}
+
+Candidate scene_plan_v2:
+{candidate_plan}
+
+Input context:
+{input_payload}
+
+Narration:
+{narration}
+
+Timing:
+{timing}
+
+Available SVG assets (use ONLY these):
+{assets_json}
+
+Motion grammars:
+{motion_grammars}
+
+Continuity registry:
+{continuity_registry}
+
+Return the complete repaired scene_plan_v2 JSON only.

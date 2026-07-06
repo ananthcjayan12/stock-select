@@ -1,0 +1,17 @@
+Topic: {topic}
+Tone: {tone}
+Narrative mode: {narrative_mode}
+Target duration: {target_duration} seconds
+
+Structured Yahoo Finance fundamentals:
+{raw_numbers}
+
+Grounded catalyst research:
+{grounded_research}
+
+Pipeline fact handles:
+{fact_lines}
+
+Design a 6-beat Think School-style narrative skeleton for a 50-70 second script.
+Use only these claim_ids unless absolutely impossible: raw_numbers, grounded_research, current_target.
+Return strict JSON only.

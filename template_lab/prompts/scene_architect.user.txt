@@ -1,0 +1,12 @@
+{vox_reference_rules}
+
+Narration paragraphs with timing:
+{narration_with_timing}
+
+Total audio duration: {audio_duration} seconds.
+
+Design the scene structure. Scenes must cover the full audio duration with no gaps.
+Each scene's start + duration must match paragraph boundaries exactly.
+At least half of scene boundaries must carry a visual object across.
+
+Return strict JSON only.

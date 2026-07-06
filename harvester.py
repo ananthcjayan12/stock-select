@@ -2,9 +2,9 @@
 """
 Microapp 2: The Harvester & Research Engine
 
-Reads the selected ticker from current_target.txt, harvests Yahoo Finance
-fundamentals, and asks Gemini with Google Search grounding for current catalyst
-research. Outputs raw_numbers.json and grounded_research.txt for downstream apps.
+Reads the selected ticker from current_target.txt, harvests market fundamentals,
+and asks Gemini with Google Search grounding for current catalyst research.
+Outputs raw_numbers.json and grounded_research.txt for downstream apps.
 """
 
 from __future__ import annotations
@@ -13,21 +13,15 @@ import json
 import logging
 import os
 import re
-import signal
 import sys
-import warnings
-from contextlib import contextmanager
 from pathlib import Path
-from types import FrameType
-from typing import Any, Dict, Iterator
+from typing import Any, Dict
 
-import yfinance as yf
+import requests
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-
-warnings.filterwarnings("ignore", message="Timestamp.utcnow is deprecated.*")
 
 TARGET_PATH = Path("current_target.txt")
 RAW_NUMBERS_PATH = Path("raw_numbers.json")
@@ -35,9 +29,19 @@ GROUNDED_RESEARCH_PATH = Path("grounded_research.txt")
 ENV_PATH = Path(".env")
 
 TICKER_RE = re.compile(r"^[A-Z]{1,5}$")
-YFINANCE_TIMEOUT_SECONDS = 20
+REQUEST_TIMEOUT_SECONDS = 20
 GEMINI_TIMEOUT_MILLISECONDS = 60_000
 GEMINI_MODEL = "gemini-2.5-flash"
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
+NASDAQ_SUMMARY_URL = "https://api.nasdaq.com/api/quote/{ticker}/summary"
+NASDAQ_FINANCIALS_URL = "https://api.nasdaq.com/api/company/{ticker}/financials"
+REQUEST_HEADERS = {
+    "Accept": "application/json, text/plain, */*",
+    "Origin": "https://www.nasdaq.com",
+    "Referer": "https://www.nasdaq.com/market-activity/stocks",
+    "User-Agent": "Mozilla/5.0 (compatible; stock-select/1.0)",
+}
+FINANCIAL_STATEMENT_SCALE = 1000
 
 
 def read_target(path: Path = TARGET_PATH) -> str:
@@ -73,60 +77,229 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
-@contextmanager
-def time_limit(seconds: int, label: str) -> Iterator[None]:
-    """Raise TimeoutError if a blocking operation exceeds the given seconds."""
-    if not hasattr(signal, "SIGALRM"):
-        yield
-        return
+def _coerce_float(value: Any) -> float | None:
+    """Parse common finance strings like '$1,234', '12.5%', or '--'."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
 
-    def _handle_timeout(signum: int, frame: FrameType | None) -> None:
-        raise TimeoutError(f"{label} exceeded {seconds} seconds")
+    text = str(value).strip()
+    if text.upper() in {"", "N/A", "NA", "--", "NONE", "NULL"}:
+        return None
 
-    previous_handler = signal.getsignal(signal.SIGALRM)
-    signal.signal(signal.SIGALRM, _handle_timeout)
-    signal.alarm(seconds)
+    is_negative = text.startswith("(") and text.endswith(")")
+    if is_negative:
+        text = text[1:-1]
+
+    is_percent = text.endswith("%")
+    text = text.replace("$", "").replace(",", "").replace("%", "").strip()
+
     try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, previous_handler)
+        number = float(text)
+    except ValueError:
+        return None
+
+    if is_negative:
+        number = -number
+    if is_percent:
+        number /= 100
+    return number
+
+
+def _fetch_json(url: str, *, params: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """Fetch JSON using requests so the harvester does not depend on pandas/yfinance."""
+    response = requests.get(
+        url,
+        params=params,
+        headers=REQUEST_HEADERS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    return payload if isinstance(payload, dict) else {}
+
+
+def _fetch_yahoo_chart_meta(ticker: str) -> Dict[str, Any]:
+    """Fetch price context from Yahoo's anonymous chart endpoint."""
+    payload = _fetch_json(
+        YAHOO_CHART_URL.format(ticker=ticker),
+        params={"range": "1y", "interval": "1d"},
+    )
+    chart = payload.get("chart") if isinstance(payload.get("chart"), dict) else {}
+    error = chart.get("error")
+    results = chart.get("result") or []
+    if error:
+        raise RuntimeError(error)
+    if not results or not isinstance(results[0], dict):
+        raise RuntimeError("Yahoo chart endpoint returned no result")
+    meta = results[0].get("meta") or {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def _try_fetch_nasdaq_summary(ticker: str) -> Dict[str, Any]:
+    """Fetch Nasdaq quote summary; return an empty dict if the endpoint is unavailable."""
+    try:
+        payload = _fetch_json(
+            NASDAQ_SUMMARY_URL.format(ticker=ticker),
+            params={"assetclass": "stocks"},
+        )
+    except Exception as exc:
+        logging.warning(
+            "Nasdaq summary fetch failed for %s; continuing with partial fundamentals: %s",
+            ticker,
+            exc,
+        )
+        return {}
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    return data
+
+
+def _try_fetch_nasdaq_financials(ticker: str) -> Dict[str, Any]:
+    """Fetch Nasdaq annual financials; return an empty dict if the endpoint is unavailable."""
+    try:
+        payload = _fetch_json(
+            NASDAQ_FINANCIALS_URL.format(ticker=ticker),
+            params={"frequency": 1},
+        )
+    except Exception as exc:
+        logging.warning(
+            "Nasdaq financials fetch failed for %s; continuing with partial fundamentals: %s",
+            ticker,
+            exc,
+        )
+        return {}
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    return data
+
+
+def _summary_value(summary: Dict[str, Any], key: str) -> Any:
+    summary_data = summary.get("summaryData") if isinstance(summary.get("summaryData"), dict) else {}
+    entry = summary_data.get(key) if isinstance(summary_data.get(key), dict) else {}
+    return entry.get("value")
+
+
+def _financial_row(financials: Dict[str, Any], table_name: str, label: str) -> Dict[str, Any]:
+    table = financials.get(table_name) if isinstance(financials.get(table_name), dict) else {}
+    for row in table.get("rows") or []:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("value1", "")).strip().lower() == label.lower():
+            return row
+    return {}
+
+
+def _annual_statement_value(
+    financials: Dict[str, Any],
+    table_name: str,
+    label: str,
+    period_key: str = "value2",
+) -> float | None:
+    value = _coerce_float(_financial_row(financials, table_name, label).get(period_key))
+    return value * FINANCIAL_STATEMENT_SCALE if value is not None else None
+
+
+def _annual_ratio_value(
+    financials: Dict[str, Any],
+    label: str,
+    period_key: str = "value2",
+) -> float | None:
+    return _coerce_float(_financial_row(financials, "financialRatiosTable", label).get(period_key))
+
+
+def _safe_ratio(numerator: float | None, denominator: float | None) -> float | None:
+    if numerator is None or denominator in (None, 0):
+        return None
+    return numerator / denominator
+
+
+def _first_not_none(*values: float | None) -> float | None:
+    for value in values:
+        if value is not None:
+            return value
+    return None
 
 
 def fetch_yahoo_fundamentals(ticker: str) -> Dict[str, Any]:
-    """Fetch selected Yahoo Finance fields with defensive .get() access."""
+    """Fetch selected market fields without yfinance's pandas-backed info path."""
     try:
-        yahoo_ticker = yf.Ticker(ticker)
-        with time_limit(YFINANCE_TIMEOUT_SECONDS, "Yahoo Finance harvest"):
-            info = yahoo_ticker.get_info()
+        chart_meta = _fetch_yahoo_chart_meta(ticker)
     except Exception as exc:
-        logging.critical("Yahoo Finance harvest failed for %s: %s", ticker, exc)
+        logging.critical("Yahoo Finance chart harvest failed for %s: %s", ticker, exc)
         sys.exit(1)
+
+    nasdaq_summary = _try_fetch_nasdaq_summary(ticker)
+    nasdaq_financials = _try_fetch_nasdaq_financials(ticker)
+
+    current_price = _coerce_float(chart_meta.get("regularMarketPrice"))
+    market_cap = _coerce_float(_summary_value(nasdaq_summary, "MarketCap"))
+    fifty_two_week_high = _coerce_float(chart_meta.get("fiftyTwoWeekHigh"))
+    fifty_two_week_low = _coerce_float(chart_meta.get("fiftyTwoWeekLow"))
+
+    total_revenue = _annual_statement_value(nasdaq_financials, "incomeStatementTable", "Total Revenue")
+    previous_revenue = _annual_statement_value(
+        nasdaq_financials,
+        "incomeStatementTable",
+        "Total Revenue",
+        "value3",
+    )
+    operating_income = _annual_statement_value(nasdaq_financials, "incomeStatementTable", "Operating Income")
+    net_income = _annual_statement_value(nasdaq_financials, "incomeStatementTable", "Net Income")
+    operating_cash_flow = _annual_statement_value(nasdaq_financials, "cashFlowTable", "Net Cash Flow-Operating")
+    capital_expenditures = _annual_statement_value(nasdaq_financials, "cashFlowTable", "Capital Expenditures")
+    long_term_debt = _annual_statement_value(nasdaq_financials, "balanceSheetTable", "Long-Term Debt")
+    total_equity = _annual_statement_value(nasdaq_financials, "balanceSheetTable", "Total Equity")
+
+    shares_outstanding = _safe_ratio(market_cap, current_price)
+    trailing_eps = _safe_ratio(net_income, shares_outstanding)
+    trailing_pe = _safe_ratio(current_price, trailing_eps)
+    if trailing_pe is None:
+        trailing_pe = _safe_ratio(market_cap, net_income)
+
+    free_cash_flow = None
+    if operating_cash_flow is not None and capital_expenditures is not None:
+        free_cash_flow = operating_cash_flow + capital_expenditures
+    debt_to_equity_ratio = _safe_ratio(long_term_debt, total_equity)
 
     fields = {
         "ticker": ticker,
         # Valuation
-        "marketCap": info.get("marketCap"),
-        "trailingPE": info.get("trailingPE"),
-        "forwardPE": info.get("forwardPE"),
-        "trailingEps": info.get("trailingEps"),
+        "marketCap": market_cap,
+        "trailingPE": trailing_pe,
+        "forwardPE": None,
+        "trailingEps": trailing_eps,
         # Profitability
-        "profitMargins": info.get("profitMargins"),
-        "operatingMargins": info.get("operatingMargins"),
-        "returnOnEquity": info.get("returnOnEquity"),
+        "profitMargins": _first_not_none(
+            _annual_ratio_value(nasdaq_financials, "Profit Margin"),
+            _safe_ratio(net_income, total_revenue),
+        ),
+        "operatingMargins": _first_not_none(
+            _annual_ratio_value(nasdaq_financials, "Operating Margin"),
+            _safe_ratio(operating_income, total_revenue),
+        ),
+        "returnOnEquity": _first_not_none(
+            _annual_ratio_value(nasdaq_financials, "After Tax ROE"),
+            _safe_ratio(net_income, total_equity),
+        ),
         # Revenue & cash
-        "totalRevenue": info.get("totalRevenue"),
-        "revenueGrowth": info.get("revenueGrowth"),
-        "freeCashflow": info.get("freeCashflow"),
+        "totalRevenue": total_revenue,
+        "revenueGrowth": _safe_ratio(
+            total_revenue - previous_revenue
+            if total_revenue is not None and previous_revenue is not None
+            else None,
+            abs(previous_revenue) if previous_revenue is not None else None,
+        ),
+        "freeCashflow": free_cash_flow,
         # Balance sheet risk
-        "debtToEquity": info.get("debtToEquity"),
+        "debtToEquity": debt_to_equity_ratio * 100 if debt_to_equity_ratio is not None else None,
         # Price context
-        "currentPrice": info.get("currentPrice") or info.get("regularMarketPrice"),
-        "fiftyTwoWeekHigh": info.get("fiftyTwoWeekHigh"),
-        "fiftyTwoWeekLow": info.get("fiftyTwoWeekLow"),
+        "currentPrice": current_price,
+        "fiftyTwoWeekHigh": fifty_two_week_high,
+        "fiftyTwoWeekLow": fifty_two_week_low,
         # Smart-money signals
-        "shortPercentOfFloat": info.get("shortPercentOfFloat"),
-        "heldPercentInstitutions": info.get("heldPercentInstitutions"),
+        "shortPercentOfFloat": None,
+        "heldPercentInstitutions": None,
+        "fundamentalSources": ["Yahoo Finance chart API", "Nasdaq quote/financials API"],
     }
 
     safe = {key: _json_safe(value) for key, value in fields.items()}
@@ -143,14 +316,14 @@ def fetch_yahoo_fundamentals(ticker: str) -> Dict[str, Any]:
 
 
 def write_raw_numbers(raw_numbers: Dict[str, Any], path: Path = RAW_NUMBERS_PATH) -> None:
-    """Persist Yahoo Finance numbers for downstream infographic generation."""
+    """Persist market numbers for downstream infographic generation."""
     try:
         path.write_text(json.dumps(raw_numbers, indent=4), encoding="utf-8")
     except OSError as exc:
         logging.critical("Could not write %s: %s", path, exc)
         sys.exit(1)
 
-    logging.info("Wrote Yahoo Finance fundamentals to %s", path)
+    logging.info("Wrote market fundamentals to %s", path)
 
 
 def build_grounding_prompt(ticker: str, raw_numbers: Dict[str, Any]) -> str:
@@ -160,7 +333,7 @@ You are a financial research engine for a short-form market news pipeline.
 
 Use live Google Search grounding to research {ticker} stock.
 
-Known Yahoo Finance context:
+Known market fundamentals context:
 - Market capitalization: {raw_numbers.get("marketCap")}
 - Trailing P/E: {raw_numbers.get("trailingPE")}
 - Forward P/E: {raw_numbers.get("forwardPE")}
@@ -242,7 +415,7 @@ def main() -> int:
     research_text = generate_grounded_research(ticker, raw_numbers)
     write_grounded_research(research_text)
 
-    print(f"Yahoo fundamentals written: {RAW_NUMBERS_PATH}")
+    print(f"Market fundamentals written: {RAW_NUMBERS_PATH}")
     print(f"Grounded research written: {GROUNDED_RESEARCH_PATH}")
     return 0
 

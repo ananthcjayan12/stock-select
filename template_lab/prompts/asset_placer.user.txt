@@ -1,0 +1,26 @@
+Choreography plan from Motion Director:
+{choreography_plan}
+
+Scene outline from Story Architect:
+{scene_outline}
+
+Narration with timing:
+{narration_with_timing}
+
+Input context:
+{input_payload}
+
+Available SVG assets (use ONLY these element_ids, variants, palettes, and animations):
+{assets_json}
+
+Bind concrete assets, write timed actions, and produce the complete scene_plan_v2 JSON.
+
+Required output fields:
+- version: "2.0"
+- planner_mode: "choreography_v2_model"
+- run_id: "{run_id}"
+- title: from narration
+- duration: {audio_duration}
+- scenes: array of complete scene objects
+
+Return strict JSON only.

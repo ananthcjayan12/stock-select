@@ -15,8 +15,8 @@ MOTION_GRAMMARS_PATH = PROJECT_DIR / "motion_grammars.json"
 CONTINUITY_REGISTRY_PATH = PROJECT_DIR / "continuity_registry.json"
 
 TARGET_DURATION_SECONDS = 50.0
-MIN_WORDS = 105
-MAX_WORDS = 120
+MIN_WORDS = 115
+MAX_WORDS = 155
 MIN_PARAGRAPHS = 6
 MAX_PARAGRAPHS = 8
 TIMING_TOLERANCE_SECONDS = 0.10
@@ -248,7 +248,8 @@ def validate_narration(narration: dict[str, Any], input_payload: dict[str, Any])
             violations.append(Violation("NARRATION_EMPTY_PARAGRAPH", f"{paragraph_id} has empty text", field=paragraph_id))
         plain_parts.append(text)
         for claim_id in item.get("claim_ids", []):
-            if claim_id not in allowed_facts:
+            fact_root = str(claim_id).split(".", 1)[0]
+            if claim_id not in allowed_facts and fact_root not in allowed_facts:
                 violations.append(Violation("UNKNOWN_CLAIM_ID", f"{paragraph_id} references unknown fact {claim_id}", field=paragraph_id))
     count = spoken_word_count(" ".join(plain_parts))
     if not MIN_WORDS <= count <= MAX_WORDS:

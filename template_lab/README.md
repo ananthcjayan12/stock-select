@@ -2,6 +2,12 @@
 
 Isolated MAV v2 preview lab for fixed-SVG editorial videos. It is not connected to production Modules 1-3.
 
+## Start Here
+
+- End-to-end run instructions: `END_TO_END_README.md`
+- Prompt editing map: `prompts/PROMPT_MAPPING.md`
+- Prompt model map: `prompts/PROMPT_MODEL_MAPPING.md`
+
 ## What Remains
 
 - Claude-planned MAV v2 scene plans: `scene_plan_v2.json`
@@ -18,6 +24,15 @@ The old standalone procedural gallery, golden reel renders, HyperFrames render s
 Do not run Claude, ElevenLabs, Gemini, or any other paid/external API path unless the user explicitly confirms that exact run.
 
 The generator enforces this with `--confirm-paid-api`. Existing cached runs should be repaired, rebuilt, or inspected locally instead of rerunning paid steps.
+
+## Prompt System
+
+All LLM prompts live in `prompts/`. Edit `.txt` files to change prompt behavior
+without modifying Python code. See `prompts/PROMPT_REGISTRY.md` for the full map.
+
+```bash
+PYTHONPATH=template_lab python3 -c "from prompts import list_prompts; print(list_prompts())"
+```
 
 ## Generate A Live MAV V2 Preview
 

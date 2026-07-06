@@ -1,0 +1,25 @@
+Reference-derived motion rules from the first 2:00 of "Turn Canva Into a Vox-Level Editing Machine":
+
+COMPOSITION RULES:
+1. Build compositions through setup, development, and payoff — do not just enter objects and hold.
+2. Use timelines, axes, objects, paper cards, and lines as continuity carriers across scene boundaries.
+3. Use text as punctuation or concise editorial framing, not as a paragraph or financial slide heading.
+4. Make evidence appear progressively: axis first, then number/object, then annotation/payoff.
+5. Let objects change role: number to chart line, chart line to timeline, document to warning stamp.
+
+CAMERA RULES:
+6. Use camera movement only when it follows an object, axis, detail, or transition target.
+7. Prefer motivated transitions through existing on-screen objects over hard resets.
+
+ANTI-PATTERNS TO AVOID:
+8. Avoid three labeled cards unless the narration truly compares three parallel things.
+9. Do not place several icons beside a headline and stop — that is a presentation, not a documentary.
+10. Do not reset the full composition at every paragraph.
+11. Do not use slow push as the primary source of motion.
+12. Do not put a persistent title in the upper-left of every scene.
+
+REQUIRED ELEMENTS:
+13. Include at least one document annotation scene (handwritten marks, small labels, underlines).
+14. Include at least one cause-and-effect diagram (arrows/connections between cause and effect objects).
+15. Include at least one object transformation (an object changes its role or meaning over time).
+16. Keep meaningful visual action in the final 40% of each major scene.

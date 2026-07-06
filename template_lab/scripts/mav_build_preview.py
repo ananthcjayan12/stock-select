@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import html
 import argparse
+import copy
+import re
 from pathlib import Path
 from typing import Any
 
-from mav_schema import dependency_hashes, read_json, sha256_file, sha256_text, write_json
+from mav_schema import dependency_hashes, normalize_text, read_json, sha256_file, sha256_text, write_json
 
 
 def _action_data(scene: dict[str, Any]) -> str:
@@ -18,6 +20,195 @@ def json_dumps(payload: Any) -> str:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=True)
 
 
+SYNC_ACTIONS = {
+    "reveal",
+    "annotate",
+    "highlight",
+    "underline",
+    "stamp",
+    "count_to",
+    "replace_value",
+    "compare_values",
+    "transform_role",
+}
+
+CUE_STOP_WORDS = {
+    "the",
+    "and",
+    "for",
+    "into",
+    "from",
+    "with",
+    "this",
+    "that",
+    "near",
+    "card",
+    "line",
+    "chart",
+    "default",
+    "watch",
+}
+
+SPOKEN_VALUE_CUES = {
+    "80": ["eighty percent", "eighty"],
+    "67": ["sixty-seven", "sixty seven", "sixty"],
+    "7.7": ["seven point seven"],
+    "2000": ["two thousand"],
+    "2,000": ["two thousand"],
+    "50b": ["fifty billion"],
+    "43b": ["forty-three billion", "forty three billion"],
+    "41b": ["forty-one billion", "forty one billion"],
+    "25": ["twenty-five", "twenty five"],
+    "june 30": ["june thirtieth", "june thirty"],
+}
+
+
+def _cue_word_tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)?", normalize_text(text).lower().replace("\u2019", "'"))
+
+
+def _cue_candidates(*texts: Any) -> list[str]:
+    candidates: list[str] = []
+    seen: set[str] = set()
+
+    def add(term: str) -> None:
+        term = normalize_text(term).lower().strip()
+        if term and term not in seen:
+            candidates.append(term)
+            seen.add(term)
+
+    joined = " ".join(str(text or "") for text in texts)
+    joined_lower = joined.lower().replace("$", "")
+    for key, values in SPOKEN_VALUE_CUES.items():
+        if key in joined_lower:
+            for value in values:
+                add(value)
+
+    tokens = re.findall(r"[a-zA-Z][a-zA-Z']*|\d+(?:\.\d+)?", joined_lower)
+    tokens = [token for token in tokens if token in {"ai", "pe", "roe"} or (len(token) >= 4 and token not in CUE_STOP_WORDS)]
+    for size in (3, 2, 1):
+        for index in range(0, len(tokens) - size + 1):
+            add(" ".join(tokens[index : index + size]))
+    return candidates
+
+
+def _cue_time_from_word_timestamps(
+    run_path: Path,
+    narration_ids: list[str],
+    candidates: list[str],
+    scene_start: float,
+) -> float | None:
+    word_path = run_path / "audio_word_timestamps.json"
+    if not word_path.exists():
+        return None
+    payload = read_json(word_path)
+    scene_words = [
+        item
+        for item in payload.get("words", [])
+        if item.get("paragraph_id") in set(narration_ids) and item.get("word") and item.get("start") is not None
+    ]
+    if not scene_words:
+        return None
+    scene_tokens = [str(item["word"]).lower() for item in scene_words]
+    for candidate in candidates:
+        candidate_tokens = _cue_word_tokens(candidate)
+        if not candidate_tokens:
+            continue
+        for index in range(0, len(scene_tokens) - len(candidate_tokens) + 1):
+            if scene_tokens[index : index + len(candidate_tokens)] == candidate_tokens:
+                return max(0.0, float(scene_words[index]["start"]) - scene_start)
+    return None
+
+
+def _paragraph_alignment_spans(run_path: Path, narration: dict[str, Any]) -> tuple[str, list[float], dict[str, tuple[int, int]]] | None:
+    alignment_path = run_path / "audio_alignment.json"
+    if not alignment_path.exists():
+        return None
+    payload = read_json(alignment_path)
+    alignment = payload.get("normalized_alignment") or payload.get("alignment") or {}
+    chars = alignment.get("characters") or []
+    starts = alignment.get("character_start_times_seconds") or []
+    if not chars or not starts or len(chars) != len(starts):
+        return None
+    full_text = normalize_text("".join(chars))
+    if len(full_text) != len(starts):
+        return None
+    full_lower = full_text.lower()
+    spans: dict[str, tuple[int, int]] = {}
+    search_from = 0
+    for paragraph in narration.get("paragraphs", []):
+        paragraph_text = normalize_text(paragraph.get("text", "")).lower()
+        found = full_lower.find(paragraph_text, search_from)
+        if found < 0:
+            return None
+        spans[paragraph["id"]] = (found, found + len(paragraph_text))
+        search_from = found + len(paragraph_text)
+    return full_lower, [float(item) for item in starts], spans
+
+
+def _sync_action_times_to_audio(plan: dict[str, Any], narration: dict[str, Any], run_path: Path) -> dict[str, Any]:
+    alignment = _paragraph_alignment_spans(run_path, narration)
+    has_word_timestamps = (run_path / "audio_word_timestamps.json").exists()
+    if alignment is None and not has_word_timestamps:
+        return plan
+    full_lower = ""
+    char_starts: list[float] = []
+    paragraph_spans: dict[str, tuple[int, int]] = {}
+    if alignment is not None:
+        full_lower, char_starts, paragraph_spans = alignment
+    synced = copy.deepcopy(plan)
+
+    for scene in synced.get("scenes", []):
+        scene_start = float(scene.get("start", 0) or 0)
+        duration = float(scene.get("duration", 0) or 0)
+        narration_ids = list(scene.get("narration_ids", []))
+        scene_spans = [paragraph_spans[item] for item in narration_ids if item in paragraph_spans]
+        if alignment is not None and not scene_spans:
+            continue
+        search_start = min((item[0] for item in scene_spans), default=0)
+        search_end = max((item[1] for item in scene_spans), default=0)
+        objects = {item.get("id"): item for item in scene.get("objects", [])}
+        actions = scene.get("actions", [])
+        for action in actions:
+            if action.get("action") not in SYNC_ACTIONS:
+                continue
+            target = action.get("target") or action.get("to") or action.get("from")
+            target_obj = objects.get(target, {})
+            candidates = _cue_candidates(action.get("value"), action.get("text"), target_obj.get("label"), target_obj.get("role"))
+            cue_at: float | None = None
+            if alignment is not None:
+                for candidate in candidates:
+                    found = full_lower.find(candidate, search_start, search_end)
+                    if found >= 0:
+                        cue_at = max(0.0, char_starts[found] - scene_start)
+                        break
+            if cue_at is None:
+                cue_at = _cue_time_from_word_timestamps(run_path, narration_ids, candidates, scene_start)
+            if cue_at is not None:
+                current_at = float(action.get("at", 0) or 0)
+                if cue_at > current_at + 0.12:
+                    action["at"] = round(min(cue_at, max(0.0, duration - 0.35)), 3)
+
+        reveal_times: dict[str, float] = {}
+        for action in actions:
+            if action.get("action") == "reveal" and action.get("target") not in reveal_times:
+                reveal_times[str(action["target"])] = float(action.get("at", 0) or 0)
+        for action in actions:
+            if action.get("action") not in {"draw_connection", "trace_path", "compare_values"}:
+                continue
+            related = [
+                str(action.get(key))
+                for key in ("from", "against", "source", "target", "to")
+                if action.get(key)
+            ]
+            visible_at = max((reveal_times.get(item, 0.0) for item in related), default=0.0) + 0.22
+            if float(action.get("at", 0) or 0) < visible_at:
+                action["at"] = round(min(visible_at, max(0.0, duration - 0.25)), 3)
+
+        scene["actions"] = sorted(actions, key=lambda item: float(item.get("at", 0) or 0))
+    return synced
+
+
 def _v2_asset_host(obj: dict[str, Any]) -> str:
     return (
         f'<div id="{html.escape(obj["id"])}" class="mav-v2-object mav-v2-role-{html.escape(obj.get("role", "object"))} mav-slot-{html.escape(obj.get("slot", "center"))}" '
@@ -27,6 +218,7 @@ def _v2_asset_host(obj: dict[str, Any]) -> str:
         f'data-palette="{html.escape(obj.get("palette", "ink"))}" '
         f'data-animation="{html.escape(obj.get("animation", "paper_drop"))}" '
         f'data-label="{html.escape(obj.get("label", ""))}" '
+        f'data-initial-label="{html.escape(obj.get("label", ""))}" '
         f'data-aria-label="{html.escape(obj.get("label") or obj["element_id"])}"></div>'
     )
 
@@ -183,6 +375,35 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
       document.querySelectorAll("[data-fit-text]").forEach(fitText);
       const tl = gsap.timeline({{ paused: true }});
       const scenes = Array.from(document.querySelectorAll(".mav-scene"));
+      const hiddenObjectState = {{ opacity: 0, x: 0, y: 44, scale: .82, rotation: -4, scaleX: 1, scaleY: 1 }};
+      function resetSceneRuntime(scene) {{
+        scene.querySelectorAll(".mav-v2-connections path").forEach((path) => path.remove());
+        scene.querySelectorAll(".mav-v2-object").forEach((el) => {{
+          if (el.dataset.initialLabel !== undefined) el.dataset.label = el.dataset.initialLabel;
+        }});
+        const ann = scene.querySelector(".mav-v2-annotation");
+        if (ann) ann.textContent = "";
+        const stamp = scene.querySelector(".mav-v2-stamp");
+        if (stamp) stamp.textContent = "";
+      }}
+      function resetSceneVisualState(scene) {{
+        gsap.set(scene.querySelector(".camera"), {{ x: 0, y: 0, scale: 1 }});
+        gsap.set(scene.querySelectorAll(".mav-v2-headline,.mav-v2-support"), {{ opacity: 0, y: 34 }});
+        gsap.set(scene.querySelectorAll(".mav-v2-object"), hiddenObjectState);
+        gsap.set(scene.querySelector(".mav-v2-axis"), {{ opacity: 0, scaleX: .001 }});
+        gsap.set(scene.querySelector(".mav-v2-annotation"), {{ opacity: 0, x: 0, y: 18, scale: .9 }});
+        gsap.set(scene.querySelector(".mav-v2-stamp"), {{ opacity: 0, x: 0, y: 0, scale: .6, rotation: -12 }});
+        gsap.set(scene.querySelector(".mav-v2-question"), {{ opacity: 0, scale: .2 }});
+      }}
+      function resetPlaybackState() {{
+        scenes.forEach((scene) => {{
+          resetSceneRuntime(scene);
+          resetSceneVisualState(scene);
+        }});
+        gsap.set(scenes, {{ opacity: 0 }});
+        if (scenes[0]) gsap.set(scenes[0], {{ opacity: 1 }});
+        gsap.set(".mav-flash", {{ opacity: 0 }});
+      }}
       function actorElements(scene, id) {{
         if (!id) return [];
         return Array.from(scene.querySelectorAll(`[data-actor-id="${{CSS.escape(String(id))}}"], #${{CSS.escape(String(id))}}`));
@@ -228,13 +449,22 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
         tl.set(scene, {{ opacity: 1 }}, start);
         if (index > 0) tl.set(scenes[index - 1], {{ opacity: 0 }}, start);
         if (scene.classList.contains("mav-v2-scene")) {{
+          tl.call(() => resetSceneRuntime(scene), null, start);
+          tl.set(scene.querySelector(".camera"), {{ x: 0, y: 0, scale: 1 }}, start);
+          tl.set(scene.querySelectorAll(".mav-v2-object"), hiddenObjectState, start);
+          tl.set(scene.querySelector(".mav-v2-axis"), {{ opacity: 0, scaleX: .001 }}, start);
+          tl.set(scene.querySelector(".mav-v2-annotation"), {{ opacity: 0, x: 0, y: 18, scale: .9 }}, start);
+          tl.set(scene.querySelector(".mav-v2-stamp"), {{ opacity: 0, x: 0, y: 0, scale: .6, rotation: -12 }}, start);
+          tl.set(scene.querySelector(".mav-v2-question"), {{ opacity: 0, scale: .2 }}, start);
           tl.fromTo(scene.querySelectorAll(".mav-v2-headline,.mav-v2-support"), {{ opacity: 0, y: 34 }}, {{ opacity: 1, y: 0, stagger: 0.08, duration: 0.42, ease: "power3.out", immediateRender: false }}, start + 0.08);
-          const needsAxis = scene.classList.contains("mav-shell-data_stage") || scene.classList.contains("mav-shell-timeline_stage") || scene.classList.contains("mav-shell-document_stage");
+          const needsAxis = scene.dataset.showAxis === "true";
           if (needsAxis) tl.to(scene.querySelector(".mav-v2-axis"), {{ opacity: 1, scaleX: 1, duration: Math.min(1.1, Math.max(.45, dur * .22)), ease: "power3.inOut" }}, start + 0.16);
           let actions = [];
           try {{ actions = JSON.parse(scene.dataset.actions || "[]"); }} catch (err) {{}}
           actions.forEach((action, actionIndex) => {{
-            const at = start + Number(action.at || 0);
+            const rawAt = Number(action.at || 0);
+            const localAt = rawAt > dur + 0.05 && rawAt >= start - 0.05 && rawAt <= start + dur + 0.05 ? rawAt - start : rawAt;
+            const at = start + Math.max(0, Math.min(localAt, dur));
             const target = String(action.target || action.to || action.from || "");
             const els = actorElements(scene, target);
             if (action.action === "reveal") tl.fromTo(els, {{ opacity: 0, y: 44, scale: .82, rotation: -4 }}, {{ opacity: 1, y: 0, scale: 1, rotation: 0, duration: .58, ease: "back.out(1.15)", immediateRender: false }}, at);
@@ -244,7 +474,7 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
               tl.to(els, {{ scale: 1, duration: .38, ease: "power2.out" }}, at + .34);
             }} else if (action.action === "draw_connection" || action.action === "trace_path") {{
               tl.call(() => {{
-                const from = action.from || action.target;
+                const from = action.from || action.against || action.source || action.target;
                 const to = action.to || action.target;
                 if (from === to) {{
                   const targetEls = actorElements(scene, to);
@@ -256,14 +486,14 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
               }}, null, at);
             }} else if (action.action === "compare_values") {{
               tl.to(els, {{ y: -72, scale: 1.16, duration: .62, ease: "power3.out" }}, at);
-              tl.to(scene.querySelector(".mav-v2-annotation"), {{ opacity: 1, x: 0, textContent: action.text || "BEATEN", duration: .1 }}, at + .18);
+              tl.to(scene.querySelector(".mav-v2-annotation"), {{ opacity: 1, x: 0, textContent: action.text || action.value || "BEATEN", duration: .1 }}, at + .18);
             }} else if (action.action === "highlight" || action.action === "annotate" || action.action === "underline") {{
               const ann = scene.querySelector(".mav-v2-annotation");
-              tl.call(() => {{ ann.textContent = action.text || "WATCH"; }}, null, at);
+              tl.call(() => {{ ann.textContent = action.text || action.value || "WATCH"; }}, null, at);
               tl.fromTo(ann, {{ opacity: 0, y: 18, scale: .9 }}, {{ opacity: 1, y: 0, scale: 1, duration: .36, ease: "back.out(1.2)", immediateRender: false }}, at);
             }} else if (action.action === "stamp" || action.action === "interrupt" || action.action === "paper_cover") {{
               const stamp = scene.querySelector(".mav-v2-stamp");
-              tl.call(() => {{ stamp.textContent = action.text || "RISK"; }}, null, at);
+              tl.call(() => {{ stamp.textContent = action.text || action.value || "RISK"; }}, null, at);
               tl.fromTo(stamp, {{ opacity: 0, scale: 1.7, rotation: -20 }}, {{ opacity: 1, scale: 1, rotation: -12, duration: .28, ease: "back.out(1.8)", immediateRender: false }}, at);
               tl.to(scene.querySelector(".camera"), {{ x: -10, yoyo: true, repeat: 1, duration: .06 }}, at + .1);
             }} else if (action.action === "compress") {{
@@ -303,6 +533,11 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
       }}
       function seekTo(value) {{
         const next = Math.max(0, Math.min({duration}, Number(value) || 0));
+        const current = tl.time();
+        if (next <= 0.001 || next < current - 0.001) {{
+          tl.time(0);
+          resetPlaybackState();
+        }}
         tl.time(next);
         if (audio) audio.currentTime = next;
         syncUi();
@@ -352,6 +587,7 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
         tl.play(0);
       }}
       syncUi();
+      window.__mavResetPlaybackState = resetPlaybackState;
       window.__templateLabReady = true;
       window.__mavQaReport = () => {{
         const violations = [];
@@ -372,21 +608,22 @@ def build_preview_v2(run_path: Path) -> dict[str, Any]:
     narration = read_json(run_path / "narration.json")
     timing = read_json(run_path / "audio_timing.json")
     plan = read_json(run_path / "scene_plan_v2.json")
+    render_plan = _sync_action_times_to_audio(plan, narration, run_path)
     composition_dir = run_path / "compositions"
     scene_dir = composition_dir / "scenes_v2"
     scene_dir.mkdir(parents=True, exist_ok=True)
-    master_body = "\n".join(_v2_scene_html(scene) for scene in plan["scenes"])
+    master_body = "\n".join(_v2_scene_html(scene) for scene in render_plan["scenes"])
     master_html = _html_document(
-        title=f"{plan['title']} MAV Preview V2",
+        title=f"{render_plan['title']} MAV Preview V2",
         body=master_body,
         project_prefix="../../../project",
-        duration=float(plan["duration"]),
+        duration=float(render_plan["duration"]),
         audio_src="../voiceover.mp3",
     )
     master_path = composition_dir / "master_v2.html"
     master_path.write_text(master_html, encoding="utf-8")
     scenes_payload = []
-    for scene in plan["scenes"]:
+    for scene in render_plan["scenes"]:
         scene_html = _html_document(
             title=f"{scene['id']} MAV Preview V2",
             body=_v2_scene_html(scene, isolated=True).replace(f'data-start="{scene["start"]}"', 'data-start="0"'),
@@ -411,10 +648,10 @@ def build_preview_v2(run_path: Path) -> dict[str, Any]:
             "actions": scene["actions"],
         })
     manifest = {
-        "run_id": plan["run_id"],
-        "title": plan["title"],
-        "duration": plan["duration"],
-        "scene_count": len(plan["scenes"]),
+        "run_id": render_plan["run_id"],
+        "title": render_plan["title"],
+        "duration": render_plan["duration"],
+        "scene_count": len(render_plan["scenes"]),
         "master": "compositions/master_v2.html",
         "audio": "voiceover.mp3",
         "scenes": scenes_payload,
@@ -428,6 +665,16 @@ def build_preview_v2(run_path: Path) -> dict[str, Any]:
             "plan": "validation/plan_validation_v2.json",
             "layout": "validation/layout_validation_v2.json",
             "presentation_risk": "validation/presentation_risk.json",
+        },
+        "preview_action_sync": {
+            "source": (
+                "audio_alignment.json"
+                if (run_path / "audio_alignment.json").exists()
+                else "audio_word_timestamps.json"
+                if (run_path / "audio_word_timestamps.json").exists()
+                else "scene_plan_v2.json"
+            ),
+            "description": "Preview action timings are delayed to matching narration cues when audio word or character timing is available.",
         },
         "narration_paragraphs": narration["paragraphs"],
         "audio_timing": timing,

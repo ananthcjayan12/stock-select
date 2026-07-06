@@ -1,0 +1,13 @@
+Scene outline from Story Architect:
+{scene_outline}
+
+Full motion grammars with compatible shells and required roles:
+{motion_grammars_full}
+
+Continuity registry:
+{continuity_registry}
+
+Narration with timing:
+{narration_with_timing}
+
+Choose the choreography for each scene. Return strict JSON only.

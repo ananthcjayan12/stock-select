@@ -1,0 +1,11 @@
+Story skeleton:
+{story_skeleton}
+
+Topic: {topic}
+Tone: {tone}
+Target duration: {target_duration} seconds
+
+Expand each beat into one spoken paragraph. Total spoken words: 120-150. Each paragraph: 16-25 words.
+Write it like a compressed Think School business case study, not a market update.
+Use only these claim_ids unless the skeleton requires otherwise: raw_numbers, grounded_research, current_target.
+Return strict JSON only.
