@@ -1,0 +1,29 @@
+SCENE: {scene_id}
+START: {start_time}s
+DURATION: {duration}s
+POSITION IN VIDEO: Scene {scene_number} of {total_scenes}
+
+=== NARRATION (what the narrator says during this scene) ===
+{narration_text}
+
+=== WORD TIMESTAMPS (when each word is spoken, in seconds from video start) ===
+{word_timestamps}
+
+=== STORY CONTEXT ===
+Video title: {title}
+Video topic: {topic}
+
+Previous scene summary: {previous_scene_summary}
+Next scene summary: {next_scene_summary}
+
+Beat label: {beat_label} (the emotional purpose of this paragraph)
+Visual thesis: What the viewer should understand visually: {visual_thesis}
+
+=== HEADLINE ===
+Scene headline (2-6 words, editorial punch): {headline}
+Supporting text (uppercase label): {support_text}
+
+=== DESIGN SYSTEM ===
+{design_system}
+
+Generate the scene HTML, CSS, and GSAP animation now.

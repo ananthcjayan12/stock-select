@@ -269,7 +269,7 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
         </div>
         """.format(duration=duration)
     return f"""<!doctype html>
-<html>
+<html data-composition-id="{html.escape(scene_id or "mav_master")}" data-width="1920" data-height="1080" data-duration="{duration}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -330,7 +330,7 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
   </head>
   <body class="composition-body">
     <script>window.__EDITORIAL_SVG_BASE__ = "{project_prefix}/assets/editorial_svg/";</script>
-    <div class="composition-root" data-duration="{duration}" data-scene-id="{html.escape(scene_id or "master")}">
+    <div class="composition-root" data-composition-id="{html.escape(scene_id or "mav_master")}" data-width="1920" data-height="1080" data-duration="{duration}" data-scene-id="{html.escape(scene_id or "master")}">
       <div class="stage">
         {body}
         <div class="mav-flash"></div>
@@ -345,7 +345,9 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
       import {{ hydrateEditorialSvgs }} from "{project_prefix}/js/svg_renderer.js";
       await hydrateEditorialSvgs(document);
       const root = document.querySelector(".composition-root");
-      if (new URLSearchParams(location.search).get("render") === "1") document.body.classList.add("mav-render-mode");
+      if (window.__hf || navigator.webdriver || new URLSearchParams(location.search).get("render") === "1") {{
+        document.body.classList.add("mav-render-mode");
+      }}
       scaleToViewport(root);
       function fitText(el) {{
         el.classList.remove("mav-fit-failed");

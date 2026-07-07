@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,7 @@ STEP_LABELS = {
 
 
 def _model_requested(args: argparse.Namespace) -> bool:
-    return bool(args.use_model or args.use_gemini or args.use_claude)
+    return bool(args.use_model or args.use_gemini or args.use_claude or getattr(args, "v3", False))
 
 
 def _configure_model_provider(args: argparse.Namespace) -> str:
@@ -103,15 +104,27 @@ def _read_cached_json(path: Path, label: str) -> Any:
     return read_json(path)
 
 
+def _log(message: str) -> None:
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] MAV generate: {message}", file=sys.stderr, flush=True)
+
+
 def _write_narration_files(path: Path, narration: dict[str, Any]) -> None:
     (path / "narration.txt").write_text("\n\n".join(item["text"] for item in narration["paragraphs"]) + "\n", encoding="utf-8")
     (path / "narration_elevenlabs.txt").write_text(narration["elevenlabs_narration"] + "\n", encoding="utf-8")
 
 
-def _step_summary(input_payload: dict[str, Any], path: Path, step: int, artifacts: list[str], **extra: Any) -> dict[str, Any]:
+def _step_summary(
+    input_payload: dict[str, Any],
+    path: Path,
+    step: int,
+    artifacts: list[str],
+    *,
+    mode: str = "choreography_v2",
+    **extra: Any,
+) -> dict[str, Any]:
     summary = {
         "run_id": input_payload["run_id"],
-        "mode": "choreography_v2",
+        "mode": mode,
         "run_path": str(path),
         "status": "stopped",
         "stopped_after_step": step,
@@ -132,6 +145,7 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
     model_provider = _configure_model_provider(args)
     audio_provider = _configure_audio_provider(args)
     use_model = _model_requested(args)
+    v3_mode = bool(getattr(args, "v3", False))
     model_plan_repair = bool(getattr(args, "model_plan_repair", False) or getattr(args, "claude_plan_repair", False))
     force_model_plan_repair = bool(
         getattr(args, "force_model_plan_repair", False) or getattr(args, "force_claude_plan_repair", False)
@@ -144,8 +158,10 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         or (model_plan_repair and from_step <= 6 <= stop_after_step)
     )
     choreography_v2 = bool(getattr(args, "choreography_v2", False))
-    if not choreography_v2:
-        raise RuntimeError("Template Lab now supports only MAV choreography v2. Pass --choreography-v2.")
+    if not choreography_v2 and not v3_mode:
+        raise RuntimeError("Template Lab requires a scene engine. Pass --choreography-v2 or --v3.")
+    if getattr(args, "v3_scene_id", None) and not v3_mode:
+        raise RuntimeError("--v3-scene-id can only be used with --v3")
     if not use_model and from_step <= 2 <= stop_after_step:
         raise RuntimeError("Script generation requires --use-model, --use-gemini, or --use-claude.")
     if not use_model and from_step <= 5 <= stop_after_step:
@@ -245,6 +261,113 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         if (path / "audio_word_timestamps.json").exists():
             artifacts.append("audio_word_timestamps.json")
         return _step_summary(input_payload, path, 4, artifacts, audio_duration_seconds=timing["audio_duration_seconds"])
+
+    if v3_mode:
+        from mav_build_preview_v3 import build_preview_v3
+        from mav_plan_v3 import generate_v3_scenes, load_v3_plan_with_scene_files
+        from mav_validate_v3 import repair_v3_plan, validate_v3_plan
+
+        v3_scene_id = getattr(args, "v3_scene_id", None)
+        _log(
+            f"V3 mode run={input_payload['run_id']} from_step={from_step} "
+            f"stop_after_step={stop_after_step}; cached artifacts through step 4 are being reused when present"
+            + (f"; target_scene={v3_scene_id}" if v3_scene_id else "")
+        )
+        if from_step <= 5:
+            if v3_scene_id:
+                _log(f"step 5: regenerating only {v3_scene_id}; this makes one paid model call")
+            else:
+                _log("step 5: generating V3 scenes; this makes one paid model call per narration paragraph")
+            v3_plan = generate_v3_scenes(input_payload, narration, timing, target_scene_id=v3_scene_id)
+        else:
+            _log("step 5: loading cached scene_plan_v3.json plus editable v3_scenes/*.json overrides")
+            v3_plan = load_v3_plan_with_scene_files(path)
+        v3_plan, v3_repairs = repair_v3_plan(v3_plan)
+        if v3_repairs:
+            write_json(path / "scene_plan_v3.json", v3_plan)
+            for scene in v3_plan.get("scenes", []):
+                if scene.get("id"):
+                    write_json(path / "v3_scenes" / f"{scene['id']}.json", scene)
+            write_json(path / "validation" / "v3_repair_report.json", {"status": "repaired", "repairs": v3_repairs})
+            _log(f"step 5 repair: normalized {len(v3_repairs)} V3 scenes before validation")
+        _log(f"step 5 complete: V3 plan has {v3_plan['scene_count']} scenes")
+        if stop_after_step == 5:
+            return _step_summary(
+                input_payload,
+                path,
+                5,
+                ["scene_plan_v3.json"],
+                mode="v3_generative",
+                scenes=v3_plan["scene_count"],
+            )
+
+        validation_path = path / "validation" / "plan_validation_v3.json"
+        if from_step <= 6:
+            _log("step 6: validating generated V3 HTML and GSAP safety constraints")
+            v3_violations = validate_v3_plan(v3_plan)
+            v3_report = {
+                "status": "passed" if not v3_violations else "failed",
+                "violations": [violation.to_dict() for violation in v3_violations],
+            }
+            write_json(validation_path, v3_report)
+            _log(f"step 6 complete: validation {v3_report['status']} ({len(v3_violations)} violations)")
+            if v3_violations:
+                raise RuntimeError(f"V3 validation failed: {[violation.message for violation in v3_violations]}")
+        elif validation_path.exists():
+            _log("step 6: loading cached validation/plan_validation_v3.json")
+            v3_report = read_json(validation_path)
+        else:
+            _log("step 6: cached validation report missing; validating V3 plan locally")
+            v3_violations = validate_v3_plan(v3_plan)
+            v3_report = {
+                "status": "passed" if not v3_violations else "failed",
+                "violations": [violation.to_dict() for violation in v3_violations],
+            }
+        if stop_after_step == 6:
+            return _step_summary(
+                input_payload,
+                path,
+                6,
+                ["validation/plan_validation_v3.json", "scene_plan_v3.json"],
+                mode="v3_generative",
+                plan_validation=v3_report["status"],
+                scenes=v3_plan["scene_count"],
+            )
+
+        if from_step <= 7:
+            _log("step 7: building compositions/master_v3.html")
+            manifest_payload = build_preview_v3(path)
+        else:
+            _log("step 7: loading cached preview_manifest_v3.json")
+            manifest_payload = _read_cached_json(path / "preview_manifest_v3.json", "V3 preview manifest")
+        _log(f"step 7 complete: preview={manifest_payload['master']}")
+        if stop_after_step == 7:
+            return _step_summary(
+                input_payload,
+                path,
+                7,
+                ["preview_manifest_v3.json", manifest_payload["master"]],
+                mode="v3_generative",
+                preview=str(path / manifest_payload["master"]),
+            )
+
+        _log("step 8: running V3 visual QA hook")
+        visual_report = visual_qa(path, enabled=args.visual_qa)
+        summary = {
+            "run_id": input_payload["run_id"],
+            "mode": "v3_generative",
+            "run_path": str(path),
+            "audio_duration_seconds": timing["audio_duration_seconds"],
+            "scenes": v3_plan["scene_count"],
+            "plan_validation": v3_report["status"],
+            "layout_validation": "visual_only",
+            "presentation_risk": "not_applicable",
+            "visual_qa": visual_report["status"],
+            "preview": str(path / manifest_payload["master"]),
+            "mp4": "not rendered",
+        }
+        write_json(path / "generation_summary.json", summary)
+        return summary
 
     candidate_name = "scene_plan_v2.candidate.json"
     final_plan_name = "scene_plan_v2.json"
@@ -349,6 +472,8 @@ def parse_args() -> argparse.Namespace:
         help="Override the prompt mapping provider for all model tasks.",
     )
     parser.add_argument("--choreography-v2", action="store_true", help="Use the AI-only Vox-style choreography planner and build master_v2.html")
+    parser.add_argument("--v3", action="store_true", help="Use the V3 generative scene engine and build master_v3.html")
+    parser.add_argument("--v3-scene-id", help="Regenerate or rebuild around one V3 scene id, for example scene_02")
     parser.add_argument("--use-gemini-tts", action="store_true", help="Use Gemini TTS for voiceover audio. This is also the default audio provider.")
     parser.add_argument("--use-elevenlabs", action="store_true", help="Use live ElevenLabs timed TTS for voiceover audio.")
     parser.add_argument(
@@ -401,15 +526,20 @@ def main() -> int:
         return 0
     print("MAV preview generated.")
     print(f"Run: {summary['run_id']}")
+    print(f"Mode: {summary.get('mode', 'unknown')}")
     print(f"Audio duration: {summary['audio_duration_seconds']:.2f} seconds")
     print(f"Scenes: {summary['scenes']}")
-    print(f"Plan validation: {summary['plan_validation']}")
-    print(f"Layout validation: {summary['layout_validation']}")
-    print(f"Presentation risk: {summary['presentation_risk']}")
-    print(f"Visual QA: {summary['visual_qa']}")
+    if "plan_validation" in summary:
+        print(f"Plan validation: {summary['plan_validation']}")
+    if "layout_validation" in summary:
+        print(f"Layout validation: {summary['layout_validation']}")
+    if "presentation_risk" in summary:
+        print(f"Presentation risk: {summary['presentation_risk']}")
+    if "visual_qa" in summary:
+        print(f"Visual QA: {summary['visual_qa']}")
     print("Preview ready")
-    print("MP4: not rendered")
-    print(f"Open with: python3 scripts/mav_preview.py --run-id {summary['run_id']}")
+    print(f"Render MP4: python3 template_lab/scripts/mav_render.py --run-id {summary['run_id']}")
+    print(f"Open with: python3 template_lab/scripts/mav_preview.py --run-id {summary['run_id']}")
     return 0
 
 

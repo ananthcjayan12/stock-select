@@ -116,6 +116,26 @@
       "used_in": "scripts/mav_plan.py repair_choreography_scenes_with_model",
       "output_artifact": "scene_plan_v2.repair_candidate.json",
       "rerun_from_step": 6
+    },
+    "v3_scene_designer": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "provider_models": {
+        "gemini": "gemini-3.1-flash-lite",
+        "anthropic": "claude-opus-4-8"
+      },
+      "effort": "high",
+      "max_tokens": 64000,
+      "provider_env_var": "MAV_V3_SCENE_DESIGNER_PROVIDER",
+      "env_var": "MAV_V3_SCENE_DESIGNER_MODEL",
+      "prompt_files": [
+        "v3_scene_designer.system.txt",
+        "v3_scene_designer.user.txt",
+        "v3_design_system.txt"
+      ],
+      "used_in": "scripts/mav_plan_v3.py generate_v3_scenes",
+      "output_artifact": "scene_plan_v3.json",
+      "rerun_from_step": 5
     }
   }
 }

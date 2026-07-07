@@ -76,6 +76,8 @@ class MavSchemaTest(unittest.TestCase):
         self.assertIn("script_structure.system", names)
         self.assertIn("scene_architect.system", names)
         self.assertIn("vox_reference_rules", names)
+        self.assertIn("v3_scene_designer.system", names)
+        self.assertIn("v3_design_system", names)
 
         text = load("script_structure.user", topic="TEST_TOPIC")
         self.assertIn("TEST_TOPIC", text)
@@ -97,20 +99,21 @@ class MavSchemaTest(unittest.TestCase):
 
         models = configured_models()
         expected = {
-            "script_structure": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_SCRIPT_STRUCTURE_MODEL"),
-            "script_writing": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCRIPT_WRITING_MODEL"),
-            "scene_architect": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCENE_ARCHITECT_MODEL"),
-            "motion_director": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_MOTION_DIRECTOR_MODEL"),
-            "asset_placer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_ASSET_PLACER_MODEL"),
-            "plan_repair": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_PLAN_REPAIR_MODEL"),
+            "script_structure": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_SCRIPT_STRUCTURE_MODEL", 64000),
+            "script_writing": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCRIPT_WRITING_MODEL", 64000),
+            "scene_architect": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_SCENE_ARCHITECT_MODEL", 64000),
+            "motion_director": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_MOTION_DIRECTOR_MODEL", 64000),
+            "asset_placer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_ASSET_PLACER_MODEL", 64000),
+            "plan_repair": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_PLAN_REPAIR_MODEL", 64000),
+            "v3_scene_designer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_V3_SCENE_DESIGNER_MODEL", 64000),
         }
-        for task, (provider, model, anthropic_model, env_var) in expected.items():
+        for task, (provider, model, anthropic_model, env_var, max_tokens) in expected.items():
             self.assertIn(task, models)
             self.assertEqual(models[task]["provider"], provider)
             self.assertEqual(models[task]["model"], model)
             self.assertEqual(models[task]["provider_models"]["anthropic"], anthropic_model)
             self.assertEqual(models[task]["env_var"], env_var)
-            self.assertEqual(models[task]["max_tokens"], 64000)
+            self.assertEqual(models[task]["max_tokens"], max_tokens)
             self.assertTrue(models[task]["prompt_files"])
 
         with patch.dict("os.environ", {}, clear=True):

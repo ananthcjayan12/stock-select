@@ -198,6 +198,26 @@ def call_model_json(
     raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
 
 
+def call_model_text(
+    *,
+    task: str,
+    system: str,
+    user: str,
+    max_tokens: int | None = None,
+) -> str | None:
+    """Call the configured provider and return raw text instead of JSON."""
+    resolved = model_config_for_task(task, requested_max_tokens=max_tokens)
+    if not provider_available(resolved.provider):
+        raise RuntimeError(
+            f"{resolved.provider.title()} provider selected for {task}, but {_api_key_hint(resolved.provider)} is not set"
+        )
+    if resolved.provider == "anthropic":
+        return _call_anthropic_text(resolved, system=system, user=user)
+    if resolved.provider == "gemini":
+        return _call_gemini_text(resolved, system=system, user=user)
+    raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
+
+
 def call_anthropic_json(
     *,
     task: str,
@@ -266,6 +286,42 @@ def _call_anthropic_json(
     return _extract_json(text, resolved.task, "anthropic", output_schema)
 
 
+def _call_anthropic_text(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+) -> str:
+    payload = {
+        "model": resolved.model,
+        "max_tokens": resolved.max_tokens,
+        "system": system,
+        "messages": [{"role": "user", "content": user}],
+    }
+    request = urllib.request.Request(
+        os.getenv("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/") + "/v1/messages",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "content-type": "application/json",
+            "anthropic-version": "2023-06-01",
+            "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Anthropic {resolved.task} call failed with HTTP {exc.code}: {detail}") from exc
+
+    stop_reason = data.get("stop_reason")
+    if stop_reason in {"max_tokens", "refusal"}:
+        raise RuntimeError(f"Anthropic {resolved.task} call stopped with {stop_reason}")
+
+    return "\n".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
+
+
 def _gemini_response_text(response: Any) -> str:
     text = (getattr(response, "text", None) or "").strip()
     if text:
@@ -331,3 +387,39 @@ def _call_gemini_json(
         raise RuntimeError(f"Gemini {resolved.task} call stopped with {finish_reasons}")
 
     return _extract_json(_gemini_response_text(response), resolved.task, "gemini", output_schema)
+
+
+def _call_gemini_text(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+) -> str:
+    from google import genai
+    from google.genai import types
+
+    http_options = types.HttpOptions(timeout=GEMINI_TIMEOUT_MILLISECONDS)
+    config_payload: dict[str, Any] = {
+        "system_instruction": system,
+        "max_output_tokens": resolved.max_tokens,
+        "http_options": http_options,
+    }
+
+    client = genai.Client(api_key=_api_key_for_provider("gemini"), http_options=http_options)
+    try:
+        response = client.models.generate_content(
+            model=resolved.model,
+            contents=user,
+            config=types.GenerateContentConfig(**config_payload),
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Gemini {resolved.task} call failed: {exc}") from exc
+
+    finish_reasons = _gemini_finish_reasons(response)
+    joined_reasons = ",".join(finish_reasons).upper()
+    if "MAX_TOKENS" in joined_reasons:
+        raise RuntimeError(f"Gemini {resolved.task} call stopped with max_tokens")
+    if any(reason in joined_reasons for reason in ("SAFETY", "RECITATION", "PROHIBITED")):
+        raise RuntimeError(f"Gemini {resolved.task} call stopped with {finish_reasons}")
+
+    return _gemini_response_text(response)

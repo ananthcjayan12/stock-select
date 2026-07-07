@@ -14,6 +14,17 @@ Run all commands from the repo root:
 cd /Users/ananthu/Desktop/new_repos/stock-select
 ```
 
+## Engine Choice
+
+The lab currently has two scene engines:
+
+```text
+--v3              new generative scene engine; Gemini designs each scene as custom HTML/CSS/GSAP
+--choreography-v2 legacy fixed editorial-SVG choreography engine
+```
+
+Use `--v3` when you want to test the new implementation. V3 reuses the same inputs, script, audio, and timing steps as V2; only steps 5-7 change.
+
 ## 1. Prepare Inputs
 
 The generator reads these files from the repo root by default:
@@ -98,7 +109,7 @@ sqlite3 channel_history.db "DELETE FROM video_history;"
 
 Live full generation needs paid/external APIs:
 
-- Gemini for narration and scene planning
+- Gemini for narration and scene planning or V3 scene design
 - Gemini TTS for voiceover audio
 - local OpenAI Whisper for paragraph timing
 
@@ -124,7 +135,69 @@ MAV_MODEL_PROVIDER=anthropic
 
 ## 3. Run A Full Live Generation
 
-Use a fresh run id:
+Use a fresh run id. This is the recommended command for testing V3 end to end:
+
+```bash
+RUN_ID=memory-chip-v3-live-001
+
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --use-gemini \
+  --use-gemini-tts \
+  --confirm-paid-api
+```
+
+You can also reuse an existing run that already has script, audio, and timing artifacts from steps 1-4. This only regenerates the V3 scene plan, validation report, and preview:
+
+```bash
+RUN_ID=memory-chip-live-001
+
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --use-gemini \
+  --confirm-paid-api \
+  --from-step 5
+```
+
+For the existing V2 preview run in this repo, use:
+
+```bash
+RUN_ID=gemini-1
+
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --use-gemini \
+  --confirm-paid-api \
+  --from-step 5
+```
+
+The terminal prints timestamped progress while V3 is running. If it appears to pause, check the last line: it should say which `scene_XX` model call is currently waiting on Gemini.
+
+This reuses:
+
+```text
+template_lab/runs/gemini-1/input.json
+template_lab/runs/gemini-1/narration.json
+template_lab/runs/gemini-1/voiceover.mp3
+template_lab/runs/gemini-1/audio_timing.json
+template_lab/runs/gemini-1/audio_word_timestamps.json
+```
+
+It does not regenerate the script or audio. It creates:
+
+```text
+template_lab/runs/gemini-1/scene_plan_v3.json
+template_lab/runs/gemini-1/v3_scenes/
+template_lab/runs/gemini-1/validation/plan_validation_v3.json
+template_lab/runs/gemini-1/preview_manifest_v3.json
+template_lab/runs/gemini-1/compositions/master_v3.html
+template_lab/runs/gemini-1/compositions/scenes_v3/
+```
+
+Legacy V2 full generation still works:
 
 ```bash
 RUN_ID=memory-chip-live-001
@@ -171,6 +244,10 @@ voiceover.wav                      # Gemini TTS source WAV sidecar, if generated
 audio_generation.json              # audio report/cache info
 audio_timing.json                  # paragraph timing from local Whisper
 audio_word_timestamps.json         # word-by-word Whisper timing used for action sync
+scene_plan_v3.json                 # V3 generated HTML/CSS/GSAP scene plan
+v3_scenes/                         # per-scene V3 debug JSON
+preview_manifest_v3.json           # V3 preview build manifest
+compositions/master_v3.html        # V3 browser preview
 scene_outline.json                 # scene planning phase 1 output
 scene_choreography.json            # scene planning phase 2 output
 scene_plan_v2.candidate.json       # scene planning phase 3 candidate
@@ -178,6 +255,9 @@ scene_plan_v2.repair_candidate.json # optional model repair output
 scene_plan_v2.json                 # validated final plan
 preview_manifest_v2.json           # preview build manifest
 compositions/master_v2.html        # browser preview
+renders/master_v3.mp4              # final V3 MP4 with voiceover, when V3 exists
+renders/master_v2.mp4              # final V2 MP4 fallback
+render_report.json                 # render settings and ffprobe validation
 validation/                        # plan/layout/risk/visual QA reports
 generation_summary.json            # final summary
 ```
@@ -190,10 +270,40 @@ The run-specific preview helper prints the exact URL and starts a local server:
 python3 template_lab/scripts/mav_preview.py --run-id "$RUN_ID" --port 8766
 ```
 
-Open the printed URL. It will look like:
+Open the printed URL. The helper prefers `preview_manifest_v3.json` when present, otherwise it falls back to V2. A V3 URL will look like:
+
+```text
+http://127.0.0.1:8766/runs/<run-id>/compositions/master_v3.html
+```
+
+A V2 URL will look like:
 
 ```text
 http://127.0.0.1:8766/runs/<run-id>/compositions/master_v2.html
+```
+
+For the reused `gemini-1` run, preview V3 with:
+
+```bash
+python3 template_lab/scripts/mav_preview.py --run-id gemini-1 --port 8766
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8766/runs/gemini-1/compositions/master_v3.html
+```
+
+Compare against the existing V2 preview:
+
+```text
+http://127.0.0.1:8766/runs/gemini-1/compositions/master_v2.html
+```
+
+Open a single V3 scene directly:
+
+```text
+http://127.0.0.1:8766/runs/gemini-1/compositions/scenes_v3/scene_02.html
 ```
 
 You can also serve the whole lab:
@@ -201,6 +311,50 @@ You can also serve the whole lab:
 ```bash
 python3 template_lab/scripts/serve_lab.py --port 8766
 ```
+
+### Render MP4
+
+`mav_render.py` prefers V3 when `scene_plan_v3.json` exists, otherwise it renders V2. It rebuilds the selected preview, renders the GSAP timeline with HyperFrames, hides browser controls, muxes `voiceover.mp3` with FFmpeg, and verifies that the final MP4 contains both video and audio.
+
+Verify the local tools once:
+
+```bash
+node --version
+npx --yes hyperframes --version
+ffmpeg -version
+ffprobe -version
+```
+
+Render a 1920x1080 MP4 at 30 fps:
+
+```bash
+python3 template_lab/scripts/mav_render.py \
+  --run-id "$RUN_ID"
+```
+
+For a faster review render:
+
+```bash
+python3 template_lab/scripts/mav_render.py \
+  --run-id "$RUN_ID" \
+  --quality draft
+```
+
+For final delivery:
+
+```bash
+python3 template_lab/scripts/mav_render.py \
+  --run-id "$RUN_ID" \
+  --quality high
+```
+
+Default output:
+
+```text
+template_lab/runs/<run-id>/renders/master_v3.mp4
+```
+
+For a V2-only run, the default output is `renders/master_v2.mp4`. Codec, duration, and stream validation are written to `render_report.json`.
 
 ## 6. Resume From A Step
 
@@ -219,7 +373,47 @@ python3 template_lab/scripts/serve_lab.py --port 8766
 
 Examples:
 
-Re-run scene planning from cached script/audio/timing:
+Re-run V3 scene generation from cached script/audio/timing. This calls Gemini once per scene:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 5 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+Re-run V3 validation and local build from existing `scene_plan_v3.json` without paid APIs:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 6
+```
+
+Rebuild V3 HTML from an existing validated `scene_plan_v3.json`:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 7
+```
+
+Run V3 QA only from existing preview artifacts:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 8
+```
+
+Legacy V2 examples:
+
+Re-run V2 scene planning from cached script/audio/timing:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \
@@ -272,12 +466,52 @@ The error usually names the internal task or script that failed. Use this map:
 | 2 | Generate story skeleton and narration | `mav_script.py`, `mav_models.py`, prompts in `template_lab/prompts/` | `script_structure`, `script_writing` | `--from-step 2` |
 | 3 | Generate voiceover audio | `mav_audio.py` | Gemini TTS / audio cache | `--from-step 3` |
 | 4 | Derive paragraph timing | `mav_timing.py` | Whisper transcription / timing validation | `--from-step 4` |
-| 5 | Generate scene outline, choreography, and asset plan | `mav_plan.py`, `mav_models.py`, prompts in `template_lab/prompts/` | `scene_architect`, `motion_director`, `asset_placer` | `--from-step 5` |
-| 6 | Validate and repair the scene plan | `mav_schema.py`, `mav_plan.py`, `mav_presentation_risk.py` | plan validation, `plan_repair` | `--from-step 6` |
-| 7 | Build browser preview HTML | `mav_build_preview.py` | preview build | `--from-step 7` |
+| 5 | Generate V3 scene HTML/CSS/GSAP or V2 scene outline/choreography/asset plan | V3: `mav_plan_v3.py`; V2: `mav_plan.py`; shared: `mav_models.py`, prompts in `template_lab/prompts/` | V3: `v3_scene_designer`; V2: `scene_architect`, `motion_director`, `asset_placer` | `--from-step 5` |
+| 6 | Validate the scene plan | V3: `mav_validate_v3.py`; V2: `mav_schema.py`, `mav_plan.py`, `mav_presentation_risk.py` | V3 validation; V2 plan validation, `plan_repair` | `--from-step 6` |
+| 7 | Build browser preview HTML | V3: `mav_build_preview_v3.py`; V2: `mav_build_preview.py` | preview build | `--from-step 7` |
 | 8 | Run layout/risk/visual QA | `mav_layout_qa.py`, `mav_presentation_risk.py`, `mav_visual_qa.py` | QA report failure | `--from-step 8` |
 
-Example: if the pipeline fails with:
+Example: if V3 fails with:
+
+```text
+V3 scene designer did not return valid HTML
+```
+
+or:
+
+```text
+V3 validation failed
+```
+
+that is a step 5 or step 6 V3 failure. Check:
+
+```text
+template_lab/runs/<run-id>/scene_plan_v3.json
+template_lab/runs/<run-id>/v3_scenes/
+template_lab/runs/<run-id>/validation/plan_validation_v3.json
+```
+
+If the model output was malformed, rerun V3 scene generation from cached script/audio/timing:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 5 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+If you edited `scene_plan_v3.json` manually and only want to validate/build locally:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 6
+```
+
+Example: if V2 fails with:
 
 ```text
 Gemini motion_director call stopped with max_tokens
@@ -306,11 +540,10 @@ that is a step 2 script failure. Resume from step 2:
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 2 \
   --use-gemini \
-  --confirm-paid-api \
-  --model-plan-repair
+  --confirm-paid-api
 ```
 
 If `narration.json` already exists and you intentionally want to refresh it with another paid call, add `--force-paid-api`.
@@ -320,12 +553,11 @@ For audio failures, rerun step 3:
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 3 \
   --use-gemini \
   --use-gemini-tts \
-  --confirm-paid-api \
-  --model-plan-repair
+  --confirm-paid-api
 ```
 
 If the existing audio cache is bad and must be regenerated, remove only the audio artifacts first:
@@ -366,14 +598,25 @@ Each model task has a `max_tokens` value. You can override all tasks for one she
 MAV_MODEL_MAX_TOKENS=64000 \
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 5 \
   --use-gemini \
-  --confirm-paid-api \
-  --model-plan-repair
+  --confirm-paid-api
 ```
 
-Or override one task, for example:
+Or override one V3 task:
+
+```bash
+MAV_V3_SCENE_DESIGNER_MAX_TOKENS=64000 \
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 5 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+Legacy V2 task override example:
 
 ```bash
 MAV_MOTION_DIRECTOR_MAX_TOKENS=64000 \
@@ -426,7 +669,7 @@ Step 1, normalize inputs only:
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --stop-after-step 1
 ```
 
@@ -442,7 +685,7 @@ Step 2, script only:
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 2 \
   --use-gemini \
   --confirm-paid-api \
@@ -462,7 +705,7 @@ Step 3, audio only. Gemini TTS is the default and expected provider:
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 3 \
   --use-gemini-tts \
   --confirm-paid-api \
@@ -482,7 +725,7 @@ Step 4, timing only. This runs local Whisper against `voiceover.mp3`:
 MAV_WHISPER_MODEL=base.en \
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 4 \
   --stop-after-step 4
 ```
@@ -494,7 +737,158 @@ template_lab/runs/<run-id>/audio_timing.json
 template_lab/runs/<run-id>/audio_word_timestamps.json
 ```
 
-Step 5, scene planning only:
+From this point, choose V3 or V2.
+
+### V3 Steps 5-8
+
+Step 5, V3 scene generation only. This calls Gemini once per narration paragraph and writes generated HTML/CSS/GSAP:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 5 \
+  --stop-after-step 5 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+Check:
+
+```text
+template_lab/runs/<run-id>/scene_plan_v3.json
+template_lab/runs/<run-id>/v3_scenes/
+```
+
+Regenerate only one V3 scene. This keeps the other scenes from the existing `scene_plan_v3.json` and makes only one paid model call:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --v3-scene-id scene_02 \
+  --from-step 5 \
+  --stop-after-step 7 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+Check:
+
+```text
+template_lab/runs/<run-id>/v3_scenes/scene_02.json
+template_lab/runs/<run-id>/scene_plan_v3.json
+template_lab/runs/<run-id>/compositions/scenes_v3/scene_02.html
+template_lab/runs/<run-id>/compositions/master_v3.html
+```
+
+Step 6, validate V3 only. This does not call paid APIs:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 6 \
+  --stop-after-step 6
+```
+
+Check:
+
+```text
+template_lab/runs/<run-id>/validation/plan_validation_v3.json
+template_lab/runs/<run-id>/scene_plan_v3.json
+```
+
+Step 7, build V3 preview HTML only. This does not call paid APIs:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 7 \
+  --stop-after-step 7
+```
+
+Check:
+
+```text
+template_lab/runs/<run-id>/preview_manifest_v3.json
+template_lab/runs/<run-id>/compositions/master_v3.html
+```
+
+Step 8, V3 QA only:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 8
+```
+
+Check:
+
+```text
+template_lab/runs/<run-id>/validation/visual_qa.json
+template_lab/runs/<run-id>/generation_summary.json
+```
+
+Preview:
+
+```bash
+python3 template_lab/scripts/mav_preview.py --run-id "$RUN_ID" --port 8766
+```
+
+### Edit One V3 Scene Locally
+
+Each scene is also saved as editable JSON:
+
+```text
+template_lab/runs/<run-id>/v3_scenes/scene_02.json
+```
+
+To manually fix one scene, edit only that file. The important fields are:
+
+```text
+scene_html     # HTML and CSS for the scene
+scene_gsap     # function initScene(tl, start, dur) { ... }
+```
+
+Then validate and rebuild without paid APIs:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 6 \
+  --stop-after-step 7
+```
+
+The pipeline merges `v3_scenes/*.json` back into `scene_plan_v3.json`, applies deterministic repairs, validates, and rebuilds the preview.
+
+Open the isolated scene:
+
+```text
+http://127.0.0.1:8766/runs/<run-id>/compositions/scenes_v3/scene_02.html
+```
+
+Then compare in the full master:
+
+```text
+http://127.0.0.1:8766/runs/<run-id>/compositions/master_v3.html
+```
+
+Known automatic V3 repairs:
+
+```text
+- recovers misplaced <style> blocks from the raw model response
+- converts rgb/rgba/hsl/hsla colors to token-based color-mix(...)
+- converts known hardcoded token hex colors to CSS variables
+- strips real inline event-handler attributes
+```
+
+### Legacy V2 Steps 5-8
+
+Step 5, V2 scene planning only:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \
@@ -598,20 +992,38 @@ template_lab/prompts/prompt_model_mapping.json
 template_lab/prompts/PROMPT_MODEL_MAPPING.md
 ```
 
+V3 scene-design prompts are:
+
+```text
+template_lab/prompts/v3_design_system.txt
+template_lab/prompts/v3_scene_designer.system.txt
+template_lab/prompts/v3_scene_designer.user.txt
+```
+
 After changing script prompts, re-run from step 2. Use `--force-paid-api` if you want to refresh an existing cached narration:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
-  --choreography-v2 \
+  --v3 \
   --from-step 2 \
   --use-gemini \
   --confirm-paid-api \
-  --force-paid-api \
-  --model-plan-repair
+  --force-paid-api
 ```
 
-After changing scene planning prompts, re-run from step 5:
+After changing V3 scene-design prompts, re-run from step 5:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 5 \
+  --use-gemini \
+  --confirm-paid-api
+```
+
+After changing legacy V2 scene planning prompts, re-run from step 5:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \
@@ -637,6 +1049,23 @@ python3 template_lab/scripts/mav_generate.py \
 
 ## 10. Local Checks
 
+Compile the V3 implementation:
+
+```bash
+python3 -m py_compile \
+  template_lab/scripts/mav_plan_v3.py \
+  template_lab/scripts/mav_build_preview_v3.py \
+  template_lab/scripts/mav_validate_v3.py \
+  template_lab/scripts/mav_models.py \
+  template_lab/scripts/mav_generate.py
+```
+
+Validate the model map JSON:
+
+```bash
+python3 -m json.tool template_lab/prompts/prompt_model_mapping.json >/tmp/prompt_model_mapping.validated.json
+```
+
 Run tests:
 
 ```bash
@@ -649,7 +1078,23 @@ List available prompts:
 PYTHONPATH=template_lab python3 -c "from prompts import list_prompts; print(list_prompts())"
 ```
 
-Build and QA an existing run without paid APIs:
+Build an existing V3 run without paid APIs:
+
+```bash
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --from-step 7 \
+  --stop-after-step 7
+```
+
+Then preview:
+
+```bash
+python3 template_lab/scripts/mav_preview.py --run-id "$RUN_ID" --port 8766
+```
+
+Build and QA an existing V2 run without paid APIs:
 
 ```bash
 python3 template_lab/scripts/mav_build_preview.py --run-id "$RUN_ID" --v2
@@ -681,7 +1126,17 @@ Plan validation failure:
 MAV generation failed: ...
 ```
 
-Check:
+For V3, check:
+
+```text
+template_lab/runs/<run-id>/validation/plan_validation_v3.json
+template_lab/runs/<run-id>/scene_plan_v3.json
+template_lab/runs/<run-id>/v3_scenes/
+```
+
+Then either edit `scene_plan_v3.json` locally and rerun from step 6, or rerun paid V3 scene generation from step 5.
+
+For V2, check:
 
 ```text
 template_lab/runs/<run-id>/validation/plan_validation_v2.json

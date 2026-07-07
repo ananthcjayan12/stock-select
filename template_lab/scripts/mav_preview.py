@@ -18,7 +18,10 @@ def parse_args() -> argparse.Namespace:
 
 def preview_url(run_id: str, port: int) -> str:
     path = run_dir(run_id)
-    manifest = read_json(path / "preview_manifest_v2.json")
+    manifest_path = path / "preview_manifest_v3.json"
+    if not manifest_path.exists():
+        manifest_path = path / "preview_manifest_v2.json"
+    manifest = read_json(manifest_path)
     return f"http://127.0.0.1:{port}/runs/{path.name}/{manifest['master']}"
 
 

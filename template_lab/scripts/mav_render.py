@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from mav_build_preview import build_preview_v2
+from mav_build_preview_v3 import build_preview_v3
+from mav_schema import LAB_ROOT, read_json, run_dir, write_json
+
+
+def _require_binary(name: str) -> None:
+    if not shutil.which(name):
+        raise RuntimeError(f"{name} is required to render MP4 output")
+
+
+def _probe_media(path: Path) -> dict[str, Any]:
+    result = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=index,codec_type,codec_name,width,height,r_frame_rate",
+            "-show_entries",
+            "format=duration,size",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = json.loads(result.stdout)
+    stream_types = {item.get("codec_type") for item in payload.get("streams", [])}
+    if "video" not in stream_types or "audio" not in stream_types:
+        raise RuntimeError(f"Rendered MP4 must contain video and audio streams: {path}")
+    return payload
+
+
+def render_mp4(
+    run_id: str,
+    *,
+    output: Path | None = None,
+    fps: int = 30,
+    quality: str = "standard",
+    workers: int = 1,
+    keep_visual: bool = False,
+) -> Path:
+    _require_binary("npx")
+    _require_binary("ffmpeg")
+    _require_binary("ffprobe")
+
+    run_path = run_dir(run_id)
+    voiceover_path = run_path / "voiceover.mp3"
+    if not voiceover_path.exists():
+        raise RuntimeError(f"Missing voiceover audio: {voiceover_path}")
+    if (run_path / "scene_plan_v3.json").exists():
+        build_preview_v3(run_path)
+        composition_version = "v3"
+    else:
+        build_preview_v2(run_path)
+        composition_version = "v2"
+
+    composition_path = run_path / "compositions" / f"master_{composition_version}.html"
+    if not composition_path.exists():
+        raise RuntimeError(f"Missing preview composition: {composition_path}")
+
+    renders_dir = run_path / "renders"
+    renders_dir.mkdir(parents=True, exist_ok=True)
+    output_path = (output or (renders_dir / f"master_{composition_version}.mp4")).expanduser().resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    visual_path = renders_dir / f"master_{composition_version}.visual.mp4"
+    if visual_path.exists():
+        visual_path.unlink()
+
+    composition_arg = composition_path.relative_to(LAB_ROOT).as_posix()
+    hyperframes_command = [
+        "npx",
+        "--yes",
+        "hyperframes",
+        "render",
+        "-c",
+        composition_arg,
+        "-o",
+        str(visual_path),
+        "--format",
+        "mp4",
+        "--fps",
+        str(fps),
+        "--resolution",
+        "1080p",
+        "--quality",
+        quality,
+        "--workers",
+        str(workers),
+        "--browser-timeout",
+        "180",
+        "--protocol-timeout",
+        "600000",
+        "--player-ready-timeout",
+        "120000",
+        "--low-memory-mode",
+        str(LAB_ROOT),
+    ]
+    subprocess.run(hyperframes_command, check=True, cwd=LAB_ROOT.parent)
+
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(visual_path),
+            "-i",
+            str(voiceover_path),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(output_path),
+        ],
+        check=True,
+    )
+
+    probe = _probe_media(output_path)
+    report = {
+        "run_id": run_id,
+        "composition_version": composition_version,
+        "composition": str(composition_path),
+        "output": str(output_path),
+        "visual_renderer": "hyperframes",
+        "audio_source": str(voiceover_path),
+        "fps": fps,
+        "quality": quality,
+        "workers": workers,
+        "ffprobe": probe,
+    }
+    write_json(run_path / "render_report.json", report)
+
+    summary_path = run_path / "generation_summary.json"
+    if summary_path.exists():
+        summary = read_json(summary_path)
+        summary["mp4"] = str(output_path)
+        write_json(summary_path, summary)
+
+    if not keep_visual and visual_path.exists():
+        visual_path.unlink()
+    return output_path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Render a Template Lab MAV preview to an MP4 with voiceover audio.")
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--fps", type=int, default=30, choices=(24, 25, 30, 50, 60))
+    parser.add_argument("--quality", choices=("draft", "standard", "high"), default="standard")
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--keep-visual", action="store_true", help="Keep the intermediate video-only MP4.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        output = render_mp4(
+            args.run_id,
+            output=args.output,
+            fps=args.fps,
+            quality=args.quality,
+            workers=args.workers,
+            keep_visual=args.keep_visual,
+        )
+    except Exception as exc:
+        print(f"MAV render failed: {exc}")
+        return 1
+    print(f"MAV MP4 rendered: {output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
