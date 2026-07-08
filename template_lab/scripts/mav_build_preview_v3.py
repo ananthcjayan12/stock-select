@@ -9,6 +9,40 @@ from mav_schema import dependency_hashes, read_json, sha256_file, sha256_text, w
 from mav_validate_v3 import sanitize_html
 
 
+def _load_plan_with_scene_overrides(run_path: Path) -> dict[str, Any]:
+    """Load scene_plan_v3.json and apply editable v3_scenes/*.json overrides."""
+    plan = read_json(run_path / "scene_plan_v3.json")
+    scene_override_dir = run_path / "v3_scenes"
+    if not scene_override_dir.exists():
+        return plan
+
+    merged_scenes = []
+    for scene in plan.get("scenes", []):
+        scene_id = scene.get("id")
+        override_path = scene_override_dir / f"{scene_id}.json"
+        if scene_id and override_path.exists():
+            override = read_json(override_path)
+            for key in ("id", "paragraph_id", "start", "duration", "beat_label", "narration_text"):
+                override.setdefault(key, scene.get(key))
+            merged_scenes.append(override)
+        else:
+            merged_scenes.append(scene)
+    plan["scenes"] = merged_scenes
+    plan["scene_count"] = len(merged_scenes)
+    return plan
+
+
+def _scene_source_hashes(run_path: Path, scenes: list[dict[str, Any]]) -> dict[str, str]:
+    hashes = {"scene_plan": sha256_file(run_path / "scene_plan_v3.json")}
+    scene_override_dir = run_path / "v3_scenes"
+    for scene in scenes:
+        scene_id = scene.get("id")
+        scene_path = scene_override_dir / f"{scene_id}.json"
+        if scene_id and scene_path.exists():
+            hashes[f"v3_scenes/{scene_id}.json"] = sha256_file(scene_path)
+    return hashes
+
+
 def _scene_section(scene: dict[str, Any]) -> str:
     """Wrap a scene's HTML in the standard section container."""
     sid = html_mod.escape(scene["id"])
@@ -221,7 +255,7 @@ def _audio_src_for_run(run_path: Path) -> str:
 
 def build_preview_v3(run_path: Path) -> dict[str, Any]:
     """Build the V3 master preview HTML."""
-    plan = read_json(run_path / "scene_plan_v3.json")
+    plan = _load_plan_with_scene_overrides(run_path)
     timing = read_json(run_path / "audio_timing.json")
     duration = float(timing["audio_duration_seconds"])
 
@@ -283,7 +317,7 @@ def build_preview_v3(run_path: Path) -> dict[str, Any]:
         "audio": "voiceover.mp3",
         "scenes": scenes_payload,
         "hashes": {
-            "scene_plan": sha256_file(run_path / "scene_plan_v3.json"),
+            **_scene_source_hashes(run_path, plan["scenes"]),
             "master_composition": sha256_text(master_html),
             "audio": sha256_file(run_path / "voiceover.mp3") if (run_path / "voiceover.mp3").exists() else "",
             "dependencies": dependency_hashes(),

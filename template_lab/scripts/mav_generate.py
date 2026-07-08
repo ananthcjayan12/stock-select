@@ -50,10 +50,13 @@ def _configure_model_provider(args: argparse.Namespace) -> str:
     provider = getattr(args, "model_provider", "configured")
     if args.use_gemini and args.use_claude and provider == "configured":
         raise RuntimeError("Choose only one provider shortcut: --use-gemini or --use-claude.")
-    if provider == "gemini" and args.use_claude:
-        raise RuntimeError("--model-provider gemini conflicts with --use-claude.")
-    if provider == "anthropic" and args.use_gemini:
-        raise RuntimeError("--model-provider anthropic conflicts with --use-gemini.")
+    if provider != "configured" and (
+        (args.use_gemini and provider != "gemini") or (args.use_claude and provider != "anthropic")
+    ):
+        raise RuntimeError(f"--model-provider {provider} conflicts with the selected provider shortcut.")
+    v3_scene_provider = getattr(args, "v3_scene_provider", "configured")
+    if v3_scene_provider != "configured":
+        os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"] = v3_scene_provider
     if provider != "configured":
         os.environ["MAV_MODEL_PROVIDER"] = provider
         return provider
@@ -467,9 +470,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--use-claude", action="store_true", help="Use Anthropic/Claude for script and choreography generation. Legacy alias.")
     parser.add_argument(
         "--model-provider",
-        choices=("configured", "gemini", "anthropic"),
+        choices=("configured", "gemini", "anthropic", "zai"),
         default="configured",
         help="Override the prompt mapping provider for all model tasks.",
+    )
+    parser.add_argument(
+        "--v3-scene-provider",
+        choices=("configured", "gemini", "anthropic", "zai"),
+        default="configured",
+        help="Override only the V3 scene designer provider; use zai for GLM 5.2.",
     )
     parser.add_argument("--choreography-v2", action="store_true", help="Use the AI-only Vox-style choreography planner and build master_v2.html")
     parser.add_argument("--v3", action="store_true", help="Use the V3 generative scene engine and build master_v3.html")

@@ -105,7 +105,7 @@ class MavSchemaTest(unittest.TestCase):
             "motion_director": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_MOTION_DIRECTOR_MODEL", 64000),
             "asset_placer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_ASSET_PLACER_MODEL", 64000),
             "plan_repair": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_PLAN_REPAIR_MODEL", 64000),
-            "v3_scene_designer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_V3_SCENE_DESIGNER_MODEL", 64000),
+            "v3_scene_designer": ("gemini", "gemini-3.5-flash", "claude-opus-4-8", "MAV_V3_SCENE_DESIGNER_MODEL", 64000),
         }
         for task, (provider, model, anthropic_model, env_var, max_tokens) in expected.items():
             self.assertIn(task, models)
@@ -115,6 +115,7 @@ class MavSchemaTest(unittest.TestCase):
             self.assertEqual(models[task]["env_var"], env_var)
             self.assertEqual(models[task]["max_tokens"], max_tokens)
             self.assertTrue(models[task]["prompt_files"])
+        self.assertEqual(models["v3_scene_designer"]["provider_models"]["zai"], "glm-5.2")
 
         with patch.dict("os.environ", {}, clear=True):
             self.assertEqual(model_config_for_task("asset_placer").provider, "gemini")
@@ -122,6 +123,10 @@ class MavSchemaTest(unittest.TestCase):
             resolved = model_config_for_task("asset_placer")
             self.assertEqual(resolved.provider, "anthropic")
             self.assertEqual(resolved.model, "claude-opus-4-8")
+        with patch.dict("os.environ", {"MAV_V3_SCENE_DESIGNER_PROVIDER": "zai"}, clear=True):
+            resolved = model_config_for_task("v3_scene_designer")
+            self.assertEqual(resolved.provider, "zai")
+            self.assertEqual(resolved.model, "glm-5.2")
 
     def test_local_repair_headline_truncation(self) -> None:
         plan = {"scenes": [{"id": "s1", "display_text": {"headline": "This Is A Very Long Headline That Exceeds Six Words Limit", "support": ""}}]}

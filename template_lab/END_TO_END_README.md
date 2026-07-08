@@ -119,6 +119,7 @@ Common variables:
 
 ```bash
 GEMINI_API_KEY=...
+ZAI_API_KEY=...                  # optional: GLM 5.2 via Z.AI for V3 scene design
 GEMINI_TTS_MODEL=gemini-3.1-flash-tts-preview
 GEMINI_TTS_VOICE=Kore
 MAV_WHISPER_MODEL=base.en
@@ -132,6 +133,21 @@ Gemini is the default low-cost provider for all script and scene-planning tasks.
 ```bash
 MAV_MODEL_PROVIDER=anthropic
 ```
+
+V3 can also use GLM 5.2 only for the scene-designer calls while leaving the rest of the pipeline on Gemini:
+
+```bash
+ZAI_API_KEY=... \
+python3 template_lab/scripts/mav_generate.py \
+  --run-id "$RUN_ID" \
+  --v3 \
+  --use-gemini \
+  --v3-scene-provider zai \
+  --confirm-paid-api \
+  --from-step 5
+```
+
+The Z.AI model id is `glm-5.2`. Its context cache is automatic, so the V3 design system stays in the stable system prompt and is not duplicated in each per-scene user prompt. Z.AI usage logs include `cached=` token counts when the API reports cache hits.
 
 ## 3. Run A Full Live Generation
 

@@ -178,7 +178,6 @@ def generate_v3_scenes(
             visual_thesis=visual_thesis,
             headline=headline,
             support_text=support,
-            design_system=design_system,
         )
 
         word_count = len(re.findall(r"\b[\w']+\b", paragraph["text"]))

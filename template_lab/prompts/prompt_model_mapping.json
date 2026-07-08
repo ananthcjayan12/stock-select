@@ -122,12 +122,15 @@
       "model": "gemini-3.5-flash",
       "provider_models": {
         "gemini": "gemini-3.5-flash",
-        "anthropic": "claude-opus-4-8"
+        "anthropic": "claude-opus-4-8",
+        "zai": "glm-5.2"
       },
+      "reasoning_effort": "high",
       "effort": "high",
       "max_tokens": 64000,
       "provider_env_var": "MAV_V3_SCENE_DESIGNER_PROVIDER",
       "env_var": "MAV_V3_SCENE_DESIGNER_MODEL",
+      "cache_strategy": "Z.AI context caching is automatic. Keep v3_design_system in the stable system prompt and avoid duplicating it in per-scene user prompts so repeated scene calls can hit cached input.",
       "prompt_files": [
         "v3_scene_designer.system.txt",
         "v3_scene_designer.user.txt",

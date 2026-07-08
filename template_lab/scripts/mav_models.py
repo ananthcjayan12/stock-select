@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -14,7 +15,8 @@ from mav_schema import LAB_ROOT, MODEL_CONFIG
 PROMPT_MODEL_MAPPING_PATH = LAB_ROOT / "prompts" / "prompt_model_mapping.json"
 DEFAULT_MODEL_MAX_TOKENS = 64000
 GEMINI_TIMEOUT_MILLISECONDS = 600_000
-SUPPORTED_MODEL_PROVIDERS = {"anthropic", "gemini"}
+ZAI_CHAT_COMPLETIONS_URL = "https://api.z.ai/api/paas/v4/chat/completions"
+SUPPORTED_MODEL_PROVIDERS = {"anthropic", "gemini", "zai"}
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,15 @@ def configured_models() -> dict[str, Any]:
 
 def _normalize_provider(provider: str | None) -> str:
     normalized = (provider or "").strip().lower()
-    aliases = {"google": "gemini", "google-gemini": "gemini", "claude": "anthropic"}
+    aliases = {
+        "google": "gemini",
+        "google-gemini": "gemini",
+        "claude": "anthropic",
+        "glm": "zai",
+        "z.ai": "zai",
+        "zhipu": "zai",
+        "bigmodel": "zai",
+    }
     normalized = aliases.get(normalized, normalized)
     if normalized not in SUPPORTED_MODEL_PROVIDERS:
         raise RuntimeError(
@@ -85,6 +95,8 @@ def _model_for_task(task: str, provider: str) -> str:
     provider_models = config.get("provider_models")
     if isinstance(provider_models, dict) and provider_models.get(provider):
         return provider_models[provider]
+    if isinstance(provider_models, dict) and provider not in provider_models:
+        raise RuntimeError(f"No {provider} model configured for task {task}")
     return config["model"]
 
 
@@ -94,6 +106,8 @@ def _raise_if_model_provider_mismatch(model: str, provider: str, source: str) ->
         raise RuntimeError(f"{source}={model!r} does not look like a Gemini model while provider is gemini")
     if provider == "anthropic" and not normalized.startswith("claude-"):
         raise RuntimeError(f"{source}={model!r} does not look like a Claude model while provider is anthropic")
+    if provider == "zai" and not normalized.startswith("glm-"):
+        raise RuntimeError(f"{source}={model!r} does not look like a Z.AI GLM model while provider is zai")
 
 
 def _positive_int(value: Any, label: str) -> int:
@@ -138,6 +152,8 @@ def _api_key_for_provider(provider: str) -> str | None:
         return os.getenv("ANTHROPIC_API_KEY")
     if provider == "gemini":
         return os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if provider == "zai":
+        return os.getenv("ZAI_API_KEY") or os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")
     raise RuntimeError(f"Unsupported model provider {provider!r}")
 
 
@@ -146,6 +162,8 @@ def _api_key_hint(provider: str) -> str:
         return "ANTHROPIC_API_KEY"
     if provider == "gemini":
         return "GEMINI_API_KEY or GOOGLE_API_KEY"
+    if provider == "zai":
+        return "ZAI_API_KEY, ZHIPU_API_KEY, or BIGMODEL_API_KEY"
     return "provider API key"
 
 
@@ -159,6 +177,10 @@ def anthropic_available() -> bool:
 
 def gemini_available() -> bool:
     return provider_available("gemini")
+
+
+def zai_available() -> bool:
+    return provider_available("zai")
 
 
 def _extract_json(text: str, task: str, provider: str, output_schema: dict[str, Any] | None) -> dict[str, Any]:
@@ -195,6 +217,8 @@ def call_model_json(
         return _call_anthropic_json(resolved, system=system, user=user, output_schema=output_schema)
     if resolved.provider == "gemini":
         return _call_gemini_json(resolved, system=system, user=user, output_schema=output_schema)
+    if resolved.provider == "zai":
+        return _call_zai_json(resolved, system=system, user=user, output_schema=output_schema)
     raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
 
 
@@ -215,6 +239,8 @@ def call_model_text(
         return _call_anthropic_text(resolved, system=system, user=user)
     if resolved.provider == "gemini":
         return _call_gemini_text(resolved, system=system, user=user)
+    if resolved.provider == "zai":
+        return _call_zai_text(resolved, system=system, user=user)
     raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
 
 
@@ -320,6 +346,140 @@ def _call_anthropic_text(
         raise RuntimeError(f"Anthropic {resolved.task} call stopped with {stop_reason}")
 
     return "\n".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
+
+
+def _zai_reasoning_effort(resolved: ResolvedModelConfig) -> str:
+    task_env = f"MAV_{resolved.task.upper()}_REASONING_EFFORT"
+    env_value = os.getenv(task_env) or os.getenv("MAV_ZAI_REASONING_EFFORT")
+    if env_value:
+        return env_value.strip().lower()
+
+    config = configured_models().get(resolved.task, {})
+    configured = str(config.get("reasoning_effort") or config.get("effort") or "high").strip().lower()
+    return {"xhigh": "max", "medium": "high", "low": "high"}.get(configured, configured)
+
+
+def _zai_payload(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+    json_mode: bool,
+) -> dict[str, Any]:
+    reasoning_effort = _zai_reasoning_effort(resolved)
+    payload: dict[str, Any] = {
+        "model": resolved.model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "stream": False,
+        "max_tokens": resolved.max_tokens,
+        "temperature": float(os.getenv("MAV_ZAI_TEMPERATURE", "1.0")),
+    }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    if reasoning_effort in {"none", "minimal"}:
+        payload["thinking"] = {"type": "disabled"}
+        payload["reasoning_effort"] = reasoning_effort
+    else:
+        payload["thinking"] = {"type": os.getenv("MAV_ZAI_THINKING", "enabled")}
+        payload["reasoning_effort"] = reasoning_effort
+    return payload
+
+
+def _zai_response_text(data: dict[str, Any], task: str) -> str:
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError(f"Z.AI {task} call returned no choices")
+
+    finish_reason = choices[0].get("finish_reason")
+    if finish_reason in {"length", "sensitive", "model_context_window_exceeded", "network_error"}:
+        raise RuntimeError(f"Z.AI {task} call stopped with {finish_reason}")
+
+    message = choices[0].get("message") or {}
+    content = message.get("content")
+    if isinstance(content, str):
+        return content.strip()
+    return ""
+
+
+def _log_zai_usage(task: str, data: dict[str, Any]) -> None:
+    usage = data.get("usage") or {}
+    if not usage:
+        return
+    prompt_tokens = usage.get("prompt_tokens")
+    completion_tokens = usage.get("completion_tokens")
+    cached_tokens = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+    if prompt_tokens is None and completion_tokens is None and cached_tokens is None:
+        return
+    print(
+        f"Z.AI {task} usage: prompt={prompt_tokens or 0} "
+        f"cached={cached_tokens or 0} completion={completion_tokens or 0}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
+def _zai_chat_completions_url() -> str:
+    explicit = os.getenv("ZAI_CHAT_COMPLETIONS_URL")
+    if explicit:
+        return explicit
+    base = os.getenv("ZAI_BASE_URL")
+    if not base:
+        return ZAI_CHAT_COMPLETIONS_URL
+    base = base.rstrip("/")
+    if base.endswith("/chat/completions"):
+        return base
+    return base + "/api/paas/v4/chat/completions"
+
+
+def _call_zai(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+    json_mode: bool,
+) -> dict[str, Any]:
+    request = urllib.request.Request(
+        _zai_chat_completions_url(),
+        data=json.dumps(_zai_payload(resolved, system=system, user=user, json_mode=json_mode)).encode("utf-8"),
+        headers={
+            "accept-language": "en-US,en",
+            "authorization": f"Bearer {_api_key_for_provider('zai')}",
+            "content-type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Z.AI {resolved.task} call failed with HTTP {exc.code}: {detail}") from exc
+    _log_zai_usage(resolved.task, data)
+    return data
+
+
+def _call_zai_json(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+    output_schema: dict[str, Any] | None,
+) -> dict[str, Any]:
+    data = _call_zai(resolved, system=system, user=user, json_mode=True)
+    return _extract_json(_zai_response_text(data, resolved.task), resolved.task, "zai", output_schema)
+
+
+def _call_zai_text(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+) -> str:
+    data = _call_zai(resolved, system=system, user=user, json_mode=False)
+    return _zai_response_text(data, resolved.task)
 
 
 def _gemini_response_text(response: Any) -> str:
