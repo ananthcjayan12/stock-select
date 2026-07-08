@@ -606,6 +606,10 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
 """
 
 
+def _audio_src_for_run(run_path: Path) -> str:
+    return "../voiceover.mp3"
+
+
 def build_preview_v2(run_path: Path) -> dict[str, Any]:
     narration = read_json(run_path / "narration.json")
     timing = read_json(run_path / "audio_timing.json")
@@ -620,7 +624,7 @@ def build_preview_v2(run_path: Path) -> dict[str, Any]:
         body=master_body,
         project_prefix="../../../project",
         duration=float(render_plan["duration"]),
-        audio_src="../voiceover.mp3",
+        audio_src=_audio_src_for_run(run_path),
     )
     master_path = composition_dir / "master_v2.html"
     master_path.write_text(master_html, encoding="utf-8")

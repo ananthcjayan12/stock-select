@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,6 +12,9 @@ from typing import Any
 from mav_build_preview import build_preview_v2
 from mav_build_preview_v3 import build_preview_v3
 from mav_schema import LAB_ROOT, read_json, run_dir, write_json
+
+
+_AUDIO_TAG_RE = re.compile(r"\n\s*<audio\b[^>]*\bid=[\"']mav-audio[\"'][^>]*>\s*</audio>", re.IGNORECASE)
 
 
 def _require_binary(name: str) -> None:
@@ -40,6 +45,91 @@ def _probe_media(path: Path) -> dict[str, Any]:
     if "video" not in stream_types or "audio" not in stream_types:
         raise RuntimeError(f"Rendered MP4 must contain video and audio streams: {path}")
     return payload
+
+
+def _write_hyperframes_composition(composition_path: Path) -> Path:
+    """Create a render-only composition that lets FFmpeg own audio muxing."""
+    html = composition_path.read_text(encoding="utf-8")
+    render_html, replacements = _AUDIO_TAG_RE.subn("", html, count=1)
+    if replacements != 1:
+        raise RuntimeError(f"Expected exactly one mav-audio tag in {composition_path}")
+
+    render_path = composition_path.with_name(f"{composition_path.stem}.hyperframes.html")
+    render_path.write_text(render_html, encoding="utf-8")
+    return render_path
+
+
+def _hyperframes_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["PRODUCER_ENABLE_STREAMING_ENCODE"] = "false"
+    env["HF_STATIC_DEDUP"] = "false"
+    return env
+
+
+def _hyperframes_command(
+    *,
+    composition_path: Path,
+    output_path: Path,
+    fps: int,
+    quality: str,
+    workers: int,
+) -> list[str]:
+    return [
+        "npx",
+        "--yes",
+        "hyperframes",
+        "render",
+        "-c",
+        composition_path.relative_to(LAB_ROOT).as_posix(),
+        "-o",
+        str(output_path),
+        "--format",
+        "mp4",
+        "--fps",
+        str(fps),
+        "--resolution",
+        "1080p",
+        "--quality",
+        quality,
+        "--workers",
+        str(workers),
+        "--browser-timeout",
+        "180",
+        "--protocol-timeout",
+        "600000",
+        "--player-ready-timeout",
+        "120000",
+        "--low-memory-mode",
+        str(LAB_ROOT),
+    ]
+
+
+def _render_hyperframes_visual(
+    *,
+    composition_path: Path,
+    visual_path: Path,
+    fps: int,
+    quality: str,
+    workers: int,
+    strip_audio: bool,
+) -> None:
+    render_composition_path = _write_hyperframes_composition(composition_path) if strip_audio else composition_path
+    try:
+        subprocess.run(
+            _hyperframes_command(
+                composition_path=render_composition_path,
+                output_path=visual_path,
+                fps=fps,
+                quality=quality,
+                workers=workers,
+            ),
+            check=True,
+            cwd=LAB_ROOT.parent,
+            env=_hyperframes_env(),
+        )
+    finally:
+        if strip_audio:
+            render_composition_path.unlink(missing_ok=True)
 
 
 def render_mp4(
@@ -78,36 +168,14 @@ def render_mp4(
     if visual_path.exists():
         visual_path.unlink()
 
-    composition_arg = composition_path.relative_to(LAB_ROOT).as_posix()
-    hyperframes_command = [
-        "npx",
-        "--yes",
-        "hyperframes",
-        "render",
-        "-c",
-        composition_arg,
-        "-o",
-        str(visual_path),
-        "--format",
-        "mp4",
-        "--fps",
-        str(fps),
-        "--resolution",
-        "1080p",
-        "--quality",
-        quality,
-        "--workers",
-        str(workers),
-        "--browser-timeout",
-        "180",
-        "--protocol-timeout",
-        "600000",
-        "--player-ready-timeout",
-        "120000",
-        "--low-memory-mode",
-        str(LAB_ROOT),
-    ]
-    subprocess.run(hyperframes_command, check=True, cwd=LAB_ROOT.parent)
+    _render_hyperframes_visual(
+        composition_path=composition_path,
+        visual_path=visual_path,
+        fps=fps,
+        quality=quality,
+        workers=workers,
+        strip_audio=True,
+    )
 
     subprocess.run(
         [
@@ -142,6 +210,7 @@ def render_mp4(
         "composition": str(composition_path),
         "output": str(output_path),
         "visual_renderer": "hyperframes",
+        "visual_render_mode": "single_composition",
         "audio_source": str(voiceover_path),
         "fps": fps,
         "quality": quality,

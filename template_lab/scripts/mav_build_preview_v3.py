@@ -215,6 +215,10 @@ def _master_html(
 """
 
 
+def _audio_src_for_run(run_path: Path) -> str:
+    return "../voiceover.mp3"
+
+
 def build_preview_v3(run_path: Path) -> dict[str, Any]:
     """Build the V3 master preview HTML."""
     plan = read_json(run_path / "scene_plan_v3.json")
@@ -235,7 +239,7 @@ def build_preview_v3(run_path: Path) -> dict[str, Any]:
         gsap_inits=gsap_inits,
         project_prefix="../../../project",
         duration=duration,
-        audio_src="../voiceover.mp3",
+        audio_src=_audio_src_for_run(run_path),
     )
 
     master_path = composition_dir / "master_v3.html"
@@ -245,16 +249,16 @@ def build_preview_v3(run_path: Path) -> dict[str, Any]:
     for scene in plan["scenes"]:
         scene_duration = float(scene["duration"])
         scene_start = float(scene["start"])
-        single_duration = max(scene_start + scene_duration + 0.25, scene_duration)
+        single_scene = {**scene, "start": 0.0, "duration": scene_duration}
         scene_html = _master_html(
             title=f"{scene['id']} {plan['title']} V3",
-            body=_scene_section(scene),
-            gsap_inits=_gsap_init_calls([scene]),
+            body=_scene_section(single_scene),
+            gsap_inits=_gsap_init_calls([single_scene]),
             project_prefix="../../../../project",
-            duration=single_duration,
+            duration=scene_duration,
             audio_src=None,
             timeline_id=f"mav_v3_{scene['id']}",
-            initial_time=round(scene_start + min(0.75, max(0.0, scene_duration - 0.1)), 3),
+            initial_time=round(min(0.75, max(0.0, scene_duration - 0.1)), 3),
         )
         scene_path = scene_dir / f"{scene['id']}.html"
         scene_path.write_text(scene_html, encoding="utf-8")

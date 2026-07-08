@@ -9,10 +9,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from mav_build_preview import _audio_src_for_run as audio_src_for_v2_run
 from mav_build_preview import _sync_action_times_to_audio
+from mav_build_preview_v3 import _audio_src_for_run as audio_src_for_v3_run
 
 
 class MavBuildPreviewTest(unittest.TestCase):
+    def test_audio_source_is_relative_to_composition(self) -> None:
+        run_path = ROOT / "runs" / "audio-path-test"
+
+        self.assertEqual(audio_src_for_v2_run(run_path), "../voiceover.mp3")
+        self.assertEqual(audio_src_for_v3_run(run_path), "../voiceover.mp3")
+
     def test_sync_action_times_waits_for_spoken_cue(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             run_path = Path(tmp)
