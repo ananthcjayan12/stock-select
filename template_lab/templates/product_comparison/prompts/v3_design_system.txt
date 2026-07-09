@@ -1,0 +1,11 @@
+MAV V3 PRODUCT COMPARISON DESIGN SYSTEM
+
+Use only these existing CSS variables: var(--paper), var(--paper-deep), var(--paper-card), var(--ink), var(--muted-ink), var(--teal), var(--teal-wash), var(--yellow), var(--orange), var(--wood), var(--wood-light), var(--serif), var(--sans).
+
+Visual vocabulary: split screens, spec bars, feature grids, price cards, comparison brackets, check and warning marks, product silhouettes built with inline SVG.
+
+Typography: headlines use var(--sans) with high weight, small labels are uppercase, numbers get large but remain inside safe margins.
+
+Motion: side-by-side reveals, bars counting up, highlight sweeps, verdict stamp, and camera drift.
+
+Canvas: 1920x1080, absolute pixel positioning only, with safe margins.

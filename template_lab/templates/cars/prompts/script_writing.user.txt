@@ -1,0 +1,8 @@
+Story skeleton:
+{story_skeleton}
+
+Topic: {topic}
+Tone: {tone}
+Target duration: {target_duration} seconds
+
+Expand each beat into one spoken paragraph for an automotive explainer. Return strict JSON only.

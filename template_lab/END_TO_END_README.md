@@ -19,7 +19,7 @@ cd /Users/ananthu/Desktop/new_repos/stock-select
 The lab currently has two scene engines:
 
 ```text
---v3              new generative scene engine; Gemini designs each scene as custom HTML/CSS/GSAP
+--v3              new generative scene engine; GLM 5.2 designs each scene as custom HTML/CSS/GSAP
 --choreography-v2 legacy fixed editorial-SVG choreography engine
 ```
 
@@ -109,7 +109,8 @@ sqlite3 channel_history.db "DELETE FROM video_history;"
 
 Live full generation needs paid/external APIs:
 
-- Gemini for narration and scene planning or V3 scene design
+- Gemini for narration and V2 scene planning
+- Z.AI GLM 5.2 for V3 scene design
 - Gemini TTS for voiceover audio
 - local OpenAI Whisper for paragraph timing
 
@@ -119,22 +120,23 @@ Common variables:
 
 ```bash
 GEMINI_API_KEY=...
-ZAI_API_KEY=...                  # optional: GLM 5.2 via Z.AI for V3 scene design
+ZAI_API_KEY=...                  # required for V3 scene design with GLM 5.2
 GEMINI_TTS_MODEL=gemini-3.1-flash-tts-preview
 GEMINI_TTS_VOICE=Kore
 MAV_WHISPER_MODEL=base.en
+MAV_V3_SCENE_CONCURRENCY=4       # optional: full V3 scene batches default to 4 concurrent GLM calls
 ```
 
 The pipeline refuses paid paths unless `--confirm-paid-api` is present.
 Gemini TTS timing is derived by local OpenAI Whisper speech-to-text, so no Whisper API key is needed. `openai-whisper` must be installed in the venv.
 
-Gemini is the default low-cost provider for all script and scene-planning tasks. Claude/Anthropic remains available as an advanced fallback. To force Claude for a run, set `ANTHROPIC_API_KEY`, then add either `--model-provider anthropic` or set:
+Gemini is the default low-cost provider for script and V2 scene-planning tasks. V3 scene design defaults to Z.AI GLM 5.2. Claude/Anthropic remains available as an advanced fallback. To force Claude for a run, set `ANTHROPIC_API_KEY`, then add either `--model-provider anthropic` or set:
 
 ```bash
 MAV_MODEL_PROVIDER=anthropic
 ```
 
-V3 can also use GLM 5.2 only for the scene-designer calls while leaving the rest of the pipeline on Gemini:
+V3 uses GLM 5.2 for the scene-designer calls while leaving the rest of the pipeline on Gemini:
 
 ```bash
 ZAI_API_KEY=... \
@@ -142,12 +144,11 @@ python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
   --v3 \
   --use-gemini \
-  --v3-scene-provider zai \
   --confirm-paid-api \
   --from-step 5
 ```
 
-The Z.AI model id is `glm-5.2`. Its context cache is automatic, so the V3 design system stays in the stable system prompt and is not duplicated in each per-scene user prompt. Z.AI usage logs include `cached=` token counts when the API reports cache hits.
+The Z.AI model id is `glm-5.2`. Its context cache is automatic, so the V3 design system stays in the stable system prompt and is not duplicated in each per-scene user prompt. Full V3 scene batches run concurrently; set `MAV_V3_SCENE_CONCURRENCY` to tune the worker count. Z.AI usage logs include `cached=` token counts when the API reports cache hits.
 
 ## 3. Run A Full Live Generation
 
@@ -190,7 +191,7 @@ python3 template_lab/scripts/mav_generate.py \
   --from-step 5
 ```
 
-The terminal prints timestamped progress while V3 is running. If it appears to pause, check the last line: it should say which `scene_XX` model call is currently waiting on Gemini.
+The terminal prints timestamped progress while V3 is running. If it appears to pause, check the latest `scene_XX` lines; several GLM 5.2 scene calls may be waiting concurrently.
 
 This reuses:
 
@@ -389,7 +390,7 @@ For a V2-only run, the default output is `renders/master_v2.mp4`. Codec, duratio
 
 Examples:
 
-Re-run V3 scene generation from cached script/audio/timing. This calls Gemini once per scene:
+Re-run V3 scene generation from cached script/audio/timing. This calls GLM 5.2 once per scene, with full batches dispatched concurrently:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \
@@ -757,7 +758,7 @@ From this point, choose V3 or V2.
 
 ### V3 Steps 5-8
 
-Step 5, V3 scene generation only. This calls Gemini once per narration paragraph and writes generated HTML/CSS/GSAP:
+Step 5, V3 scene generation only. This calls GLM 5.2 once per narration paragraph and writes generated HTML/CSS/GSAP:
 
 ```bash
 python3 template_lab/scripts/mav_generate.py \

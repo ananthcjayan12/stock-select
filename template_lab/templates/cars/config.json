@@ -1,0 +1,25 @@
+{
+  "id": "cars",
+  "name": "Cars Explainer",
+  "description": "Cinematic car stories around performance, range, pricing, design, and ownership cost.",
+  "icon": "car",
+  "color": "#dc2626",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "google_news",
+    "bonus": [],
+    "google_news_queries": ["new car 2026", "electric vehicle review", "car comparison"],
+    "needs_custom_harvester": false
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Car or comparison", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Driving angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": false,
+  "uses_harvester": false,
+  "default_duration": 60,
+  "default_tone": "cinematic automotive editorial",
+  "prompt_overrides": {
+    "prompt_dir": "prompts"
+  }
+}

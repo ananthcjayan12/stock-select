@@ -57,6 +57,8 @@ def _configure_model_provider(args: argparse.Namespace) -> str:
     v3_scene_provider = getattr(args, "v3_scene_provider", "configured")
     if v3_scene_provider != "configured":
         os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"] = v3_scene_provider
+    elif getattr(args, "v3", False) and not os.getenv("MAV_V3_SCENE_DESIGNER_PROVIDER"):
+        os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"] = "zai"
     if provider != "configured":
         os.environ["MAV_MODEL_PROVIDER"] = provider
         return provider

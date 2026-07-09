@@ -1,0 +1,11 @@
+MAV V3 CARS DESIGN SYSTEM
+
+Use only these existing CSS variables: var(--paper), var(--paper-deep), var(--paper-card), var(--ink), var(--muted-ink), var(--teal), var(--teal-wash), var(--yellow), var(--orange), var(--wood), var(--wood-light), var(--serif), var(--sans).
+
+Visual vocabulary: speedometers, spec sheets, road lines, charging bars, aerodynamic silhouettes, warning strips, and comparison plates.
+
+Typography: headlines use var(--sans) with heavy weight, specs use compact uppercase labels, numbers should feel mechanical and precise.
+
+Motion: needle sweep, spec card slam, road-line parallax, orange warning stamp, and controlled camera drift.
+
+Canvas: 1920x1080, absolute pixel positioning only, with safe margins.

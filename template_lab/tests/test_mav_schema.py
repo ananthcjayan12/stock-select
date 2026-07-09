@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+from argparse import Namespace
 import unittest
 import sys
 from pathlib import Path
@@ -105,7 +107,7 @@ class MavSchemaTest(unittest.TestCase):
             "motion_director": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_MOTION_DIRECTOR_MODEL", 64000),
             "asset_placer": ("gemini", "gemini-3.1-flash-lite", "claude-opus-4-8", "MAV_ASSET_PLACER_MODEL", 64000),
             "plan_repair": ("gemini", "gemini-3.1-flash-lite", "claude-sonnet-5", "MAV_PLAN_REPAIR_MODEL", 64000),
-            "v3_scene_designer": ("gemini", "gemini-3.5-flash", "claude-opus-4-8", "MAV_V3_SCENE_DESIGNER_MODEL", 64000),
+            "v3_scene_designer": ("zai", "glm-5.2", "claude-opus-4-8", "MAV_V3_SCENE_DESIGNER_MODEL", 64000),
         }
         for task, (provider, model, anthropic_model, env_var, max_tokens) in expected.items():
             self.assertIn(task, models)
@@ -123,10 +125,36 @@ class MavSchemaTest(unittest.TestCase):
             resolved = model_config_for_task("asset_placer")
             self.assertEqual(resolved.provider, "anthropic")
             self.assertEqual(resolved.model, "claude-opus-4-8")
-        with patch.dict("os.environ", {"MAV_V3_SCENE_DESIGNER_PROVIDER": "zai"}, clear=True):
+        with patch.dict("os.environ", {}, clear=True):
             resolved = model_config_for_task("v3_scene_designer")
             self.assertEqual(resolved.provider, "zai")
             self.assertEqual(resolved.model, "glm-5.2")
+
+    def test_v3_use_gemini_keeps_scene_designer_on_zai(self) -> None:
+        from mav_generate import _configure_model_provider
+
+        args = Namespace(
+            model_provider="configured",
+            use_gemini=True,
+            use_claude=False,
+            v3=True,
+            v3_scene_provider="configured",
+        )
+        with patch.dict("os.environ", {}, clear=True):
+            provider = _configure_model_provider(args)
+            self.assertEqual(provider, "gemini")
+            self.assertEqual(os.environ["MAV_MODEL_PROVIDER"], "gemini")
+            self.assertEqual(os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"], "zai")
+
+    def test_v3_scene_concurrency_defaults(self) -> None:
+        from mav_plan_v3 import _scene_generation_concurrency
+
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(_scene_generation_concurrency("zai", "glm-5.2", 6), 4)
+            self.assertEqual(_scene_generation_concurrency("zai", "glm-5.2", 2), 2)
+            self.assertEqual(_scene_generation_concurrency("gemini", "gemini-3.5-flash", 6), 1)
+        with patch.dict("os.environ", {"MAV_V3_SCENE_CONCURRENCY": "6"}, clear=True):
+            self.assertEqual(_scene_generation_concurrency("gemini", "gemini-3.5-flash", 6), 6)
 
     def test_local_repair_headline_truncation(self) -> None:
         plan = {"scenes": [{"id": "s1", "display_text": {"headline": "This Is A Very Long Headline That Exceeds Six Words Limit", "support": ""}}]}

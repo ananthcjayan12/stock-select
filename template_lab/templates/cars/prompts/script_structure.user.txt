@@ -1,0 +1,8 @@
+Topic: {topic}
+Tone: {tone}
+Target duration: {target_duration} seconds
+
+Pipeline fact handles:
+{fact_lines}
+
+Design an automotive explainer skeleton focused on the real ownership tradeoff. Return strict JSON only.

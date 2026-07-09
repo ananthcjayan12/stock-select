@@ -12,10 +12,18 @@ Usage:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
-PROMPTS_DIR = Path(__file__).resolve().parent
+DEFAULT_PROMPTS_DIR = Path(__file__).resolve().parent
+
+
+def _prompt_dir() -> Path:
+    override = os.environ.get("MAV_PROMPT_DIR")
+    if override:
+        return Path(override).expanduser().resolve()
+    return DEFAULT_PROMPTS_DIR
 
 
 def load(name: str, **variables: Any) -> str:
@@ -30,7 +38,10 @@ def load(name: str, **variables: Any) -> str:
     Returns:
         The prompt text with variables substituted.
     """
-    path = PROMPTS_DIR / f"{name}.txt"
+    prompt_dir = _prompt_dir()
+    path = prompt_dir / f"{name}.txt"
+    if not path.exists() and prompt_dir != DEFAULT_PROMPTS_DIR:
+        path = DEFAULT_PROMPTS_DIR / f"{name}.txt"
     if not path.exists():
         raise FileNotFoundError(f"Prompt template not found: {path}")
     text = path.read_text(encoding="utf-8")
@@ -41,9 +52,17 @@ def load(name: str, **variables: Any) -> str:
 
 def list_prompts() -> list[str]:
     """List all available prompt template names."""
-    return sorted(p.stem for p in PROMPTS_DIR.glob("*.txt"))
+    names = {p.stem for p in DEFAULT_PROMPTS_DIR.glob("*.txt")}
+    prompt_dir = _prompt_dir()
+    if prompt_dir != DEFAULT_PROMPTS_DIR and prompt_dir.exists():
+        names.update(p.stem for p in prompt_dir.glob("*.txt"))
+    return sorted(names)
 
 
 def prompt_path(name: str) -> Path:
     """Return the filesystem path for a prompt template."""
-    return PROMPTS_DIR / f"{name}.txt"
+    prompt_dir = _prompt_dir()
+    path = prompt_dir / f"{name}.txt"
+    if not path.exists() and prompt_dir != DEFAULT_PROMPTS_DIR:
+        return DEFAULT_PROMPTS_DIR / f"{name}.txt"
+    return path

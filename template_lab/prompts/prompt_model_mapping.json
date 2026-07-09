@@ -118,8 +118,8 @@
       "rerun_from_step": 6
     },
     "v3_scene_designer": {
-      "provider": "gemini",
-      "model": "gemini-3.5-flash",
+      "provider": "zai",
+      "model": "glm-5.2",
       "provider_models": {
         "gemini": "gemini-3.5-flash",
         "anthropic": "claude-opus-4-8",

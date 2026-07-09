@@ -1,0 +1,25 @@
+{
+  "id": "geography",
+  "name": "Geography Explainer",
+  "description": "Map-first explainers for geopolitics, infrastructure, trade, and physical constraints.",
+  "icon": "globe-2",
+  "color": "#0e7490",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "wikipedia_current_events",
+    "bonus": ["google_news"],
+    "google_news_queries": ["geopolitics news today", "infrastructure megaproject", "geography discovery"],
+    "needs_custom_harvester": false
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Place or event", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Map angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": false,
+  "uses_harvester": false,
+  "default_duration": 60,
+  "default_tone": "clear geopolitical explainer",
+  "prompt_overrides": {
+    "prompt_dir": "prompts"
+  }
+}

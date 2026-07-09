@@ -1,0 +1,11 @@
+MAV V3 GEOGRAPHY DESIGN SYSTEM
+
+Use only these existing CSS variables: var(--paper), var(--paper-deep), var(--paper-card), var(--ink), var(--muted-ink), var(--teal), var(--teal-wash), var(--yellow), var(--orange), var(--wood), var(--wood-light), var(--serif), var(--sans).
+
+Visual vocabulary: maps, contour lines, route traces, ports, borders, chokepoints, terrain layers, scale bars, and data callouts.
+
+Typography: headlines use var(--serif), labels use var(--sans) uppercase, map labels must be short and legible.
+
+Motion: contour drawing, route tracing, zoom-to-chokepoint, callout pin drops, and camera drift.
+
+Canvas: 1920x1080, absolute pixel positioning only, with safe margins.

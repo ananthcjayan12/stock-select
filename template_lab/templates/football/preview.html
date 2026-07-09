@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Football Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #14532d; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #fefce8; }
+    .stage { position: relative; width: 100vw; height: 100vh; background: #166534; overflow: hidden; }
+    .pitch { position: absolute; inset: 8%; border: 3px solid #dcfce7; }
+    .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: #dcfce7; }
+    .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 28%; aspect-ratio: 1; border: 3px solid #dcfce7; border-radius: 50%; transform: translate(-50%, -50%); }
+    .headline { position: absolute; left: 9%; top: 11%; font: 1000 clamp(22px, 5vw, 54px)/.9 Arial, sans-serif; max-width: 58%; }
+    .dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fde047; box-shadow: 0 0 0 4px #713f12; }
+    .d1 { left: 28%; top: 55%; } .d2 { left: 42%; top: 36%; } .d3 { left: 58%; top: 58%; } .d4 { left: 70%; top: 42%; }
+    svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .pass { fill: none; stroke: #fde047; stroke-width: 5; stroke-linecap: round; }
+    .score { position: absolute; right: 10%; top: 13%; border: 3px solid #fde047; padding: .4rem .7rem; font-weight: 1000; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="pitch"></div>
+    <div class="headline">The press breaks here</div>
+    <svg viewBox="0 0 900 500" aria-hidden="true"><path class="pass" d="M255 275 C330 215 390 195 470 288 S610 310 700 210"></path></svg>
+    <div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="dot d4"></div>
+    <div class="score">4-3-3</div>
+  </div>
+  <script src="/api/template-assets/vendor/gsap.min.js"></script>
+  <script>
+    if (window.gsap) {
+      const pass = document.querySelector(".pass");
+      const length = pass.getTotalLength();
+      gsap.set(pass, { strokeDasharray: length, strokeDashoffset: length });
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: .45 });
+      tl.from(".headline", { y: -18, opacity: 0, duration: .45 })
+        .from(".dot", { scale: 0, opacity: 0, stagger: .12, duration: .28, ease: "back.out(2)" }, .35)
+        .to(pass, { strokeDashoffset: 0, duration: .9, ease: "power2.inOut" }, .75)
+        .to(".score", { opacity: 1, scale: 1.08, duration: .3, ease: "back.out(2)" }, 1.35)
+        .to(".stage", { scale: 1.012, duration: 2.25, ease: "none" }, 0);
+    }
+  </script>
+</body>
+</html>

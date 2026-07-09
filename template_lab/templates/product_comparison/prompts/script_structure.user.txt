@@ -1,0 +1,8 @@
+Topic: {topic}
+Tone: {tone}
+Target duration: {target_duration} seconds
+
+Pipeline fact handles:
+{fact_lines}
+
+Design a product comparison skeleton focused on tradeoffs and buyer clarity. Return strict JSON only.

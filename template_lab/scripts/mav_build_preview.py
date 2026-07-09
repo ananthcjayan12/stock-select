@@ -254,10 +254,21 @@ def _v2_scene_html(scene: dict[str, Any], *, isolated: bool = False) -> str:
     """
 
 
-def _html_document(*, title: str, body: str, project_prefix: str, duration: float, scene_id: str | None = None, audio_src: str | None = None) -> str:
+def _html_document(
+    *,
+    title: str,
+    body: str,
+    project_prefix: str,
+    duration: float,
+    scene_id: str | None = None,
+    audio_src: str | None = None,
+    show_controls: bool | None = None,
+) -> str:
     audio = f'<audio id="mav-audio" src="{html.escape(audio_src)}" preload="auto"></audio>' if audio_src else ""
     controls = ""
-    if audio_src:
+    should_show_controls = bool(audio_src) if show_controls is None else show_controls
+    if should_show_controls:
+        mute_button = '<button type="button" id="mav-mute">Mute</button>' if audio_src else ""
         controls = """
         <div class="mav-controls" data-html2canvas-ignore="true">
           <button type="button" id="mav-play">Play</button>
@@ -265,9 +276,9 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
           <button type="button" id="mav-restart">Restart</button>
           <input id="mav-seek" type="range" min="0" max="{duration}" step="0.01" value="0">
           <span id="mav-time">0.00s</span>
-          <button type="button" id="mav-mute">Mute</button>
+          {mute_button}
         </div>
-        """.format(duration=duration)
+        """.format(duration=duration, mute_button=mute_button)
     return f"""<!doctype html>
 <html data-composition-id="{html.escape(scene_id or "mav_master")}" data-width="1920" data-height="1080" data-duration="{duration}">
   <head>
@@ -345,7 +356,7 @@ def _html_document(*, title: str, body: str, project_prefix: str, duration: floa
       import {{ hydrateEditorialSvgs }} from "{project_prefix}/js/svg_renderer.js";
       await hydrateEditorialSvgs(document);
       const root = document.querySelector(".composition-root");
-      if (window.__hf || navigator.webdriver || new URLSearchParams(location.search).get("render") === "1") {{
+      if (window.__hf || new URLSearchParams(location.search).get("render") === "1") {{
         document.body.classList.add("mav-render-mode");
       }}
       scaleToViewport(root);
@@ -637,6 +648,7 @@ def build_preview_v2(run_path: Path) -> dict[str, Any]:
             duration=float(scene["duration"]),
             scene_id=scene["id"],
             audio_src=None,
+            show_controls=True,
         )
         scene_path = scene_dir / f"{scene['id']}.html"
         scene_path.write_text(scene_html, encoding="utf-8")

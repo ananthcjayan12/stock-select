@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111827; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #f8fafc; }
+    .stage { position: relative; width: 100vw; height: 100vh; background: #111827; overflow: hidden; }
+    .split { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+    .half { position: relative; border-right: 1px solid #334155; }
+    .half:last-child { border-right: 0; }
+    .label { position: absolute; left: 10%; top: 12%; font-weight: 900; letter-spacing: .08em; font-size: clamp(13px, 2.2vw, 20px); color: #93c5fd; }
+    .device { position: absolute; left: 20%; top: 28%; width: 48%; height: 44%; border: 5px solid #e5e7eb; border-radius: 8px; background: #0f172a; box-shadow: 0 0 0 12px #1f2937; }
+    .bar { position: absolute; left: 10%; bottom: 20%; height: 10px; width: 70%; background: #334155; }
+    .fill { width: 24%; height: 100%; background: #38bdf8; }
+    .verdict { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .45rem .75rem; border: 2px solid #38bdf8; background: #0f172a; font-weight: 1000; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="split">
+      <div class="half">
+        <div class="label">MODEL A</div>
+        <div class="device"></div>
+        <div class="bar"><div class="fill fill-a"></div></div>
+      </div>
+      <div class="half">
+        <div class="label">MODEL B</div>
+        <div class="device"></div>
+        <div class="bar"><div class="fill fill-b"></div></div>
+      </div>
+    </div>
+    <div class="verdict">VALUE WINS</div>
+  </div>
+  <script src="/api/template-assets/vendor/gsap.min.js"></script>
+  <script>
+    if (window.gsap) {
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: .45 });
+      tl.from(".device", { y: 34, opacity: 0, stagger: .12, duration: .55, ease: "power2.out" })
+        .from(".label", { y: -12, opacity: 0, stagger: .1, duration: .35 }, .18)
+        .to(".fill-a", { width: "64%", duration: .75, ease: "power2.out" }, .5)
+        .to(".fill-b", { width: "88%", duration: .75, ease: "power2.out" }, .58)
+        .to(".verdict", { opacity: 1, scale: 1.08, duration: .35, ease: "back.out(2)" }, 1.18)
+        .to(".stage", { scale: 1.012, duration: 2.2, ease: "none" }, 0);
+    }
+  </script>
+</body>
+</html>

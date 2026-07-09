@@ -1,0 +1,25 @@
+{
+  "id": "history",
+  "name": "History Documentary",
+  "description": "Dramatic historical retellings built from dates, documents, maps, and consequences.",
+  "icon": "landmark",
+  "color": "#b45309",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "wikipedia_on_this_day",
+    "bonus": ["google_news"],
+    "google_news_queries": ["this day in history", "historical discovery today"],
+    "needs_custom_harvester": false
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Topic", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Editorial angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": false,
+  "uses_harvester": false,
+  "default_duration": 60,
+  "default_tone": "dramatic historical narrative",
+  "prompt_overrides": {
+    "prompt_dir": "prompts"
+  }
+}

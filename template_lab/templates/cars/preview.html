@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cars Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #18181b; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #f4f4f5; }
+    .stage { position: relative; width: 100vw; height: 100vh; background: linear-gradient(135deg, #18181b, #27272a); overflow: hidden; }
+    .stage::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(45deg, #ffffff0b 25%, transparent 25%, transparent 50%, #ffffff0b 50%, #ffffff0b 75%, transparent 75%); background-size: 26px 26px; opacity: .45; }
+    .headline { position: absolute; left: 8%; top: 12%; font: 1000 clamp(24px, 6vw, 64px)/.9 Arial, sans-serif; max-width: 72%; }
+    .spec { position: absolute; left: 9%; bottom: 15%; display: grid; gap: 8px; font-weight: 900; color: #fecaca; }
+    .speedo { position: absolute; right: 9%; bottom: 11%; width: 34vw; max-width: 260px; aspect-ratio: 1; border: 10px solid #f4f4f5; border-radius: 50%; }
+    .needle { position: absolute; left: 50%; bottom: 48%; width: 42%; height: 7px; background: #dc2626; transform-origin: left center; transform: rotate(205deg); border-radius: 6px; }
+    .badge { position: absolute; right: 12%; top: 17%; border: 3px solid #dc2626; color: #fecaca; padding: .4rem .6rem; font-weight: 1000; transform: rotate(3deg); opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="headline">Range meets raw speed</div>
+    <div class="badge">TRACK MODE</div>
+    <div class="spec"><span>0-60: 3.1s</span><span>RANGE: 340mi</span><span>PRICE: PRESSURE</span></div>
+    <div class="speedo"><div class="needle"></div></div>
+  </div>
+  <script src="/api/template-assets/vendor/gsap.min.js"></script>
+  <script>
+    if (window.gsap) {
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: .45 });
+      tl.from(".headline", { x: -34, opacity: 0, duration: .5 })
+        .from(".speedo", { scale: .72, opacity: 0, duration: .55, ease: "back.out(1.8)" }, .25)
+        .from(".spec span", { x: -18, opacity: 0, stagger: .14, duration: .32 }, .55)
+        .to(".needle", { rotate: 330, duration: .9, ease: "power3.out" }, .75)
+        .to(".badge", { opacity: 1, scale: 1.08, duration: .3, ease: "back.out(2)" }, 1.35)
+        .to(".stage", { scale: 1.015, duration: 2.3, ease: "none" }, 0);
+    }
+  </script>
+</body>
+</html>

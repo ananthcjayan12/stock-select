@@ -92,10 +92,13 @@ def _master_html(
     audio_src: str | None,
     timeline_id: str = "mav_master_v3",
     initial_time: float | None = None,
+    show_controls: bool | None = None,
 ) -> str:
     audio = f'<audio id="mav-audio" src="{html_mod.escape(audio_src)}" preload="auto"></audio>' if audio_src else ""
     controls = ""
-    if audio_src:
+    should_show_controls = bool(audio_src) if show_controls is None else show_controls
+    if should_show_controls:
+        mute_button = '<button type="button" id="mav-mute">Mute</button>' if audio_src else ""
         controls = f"""
         <div class="mav-controls" data-html2canvas-ignore="true">
           <button type="button" id="mav-play">Play</button>
@@ -103,7 +106,7 @@ def _master_html(
           <button type="button" id="mav-restart">Restart</button>
           <input id="mav-seek" type="range" min="0" max="{duration}" step="0.01" value="0">
           <span id="mav-time">0.00s</span>
-          <button type="button" id="mav-mute">Mute</button>
+          {mute_button}
         </div>
         """
 
@@ -145,7 +148,7 @@ def _master_html(
     <script type="module">
       import {{ scaleToViewport, registerTimeline }} from "{project_prefix}/js/composition_runtime.js";
       const root = document.querySelector(".composition-root");
-      if (window.__hf || navigator.webdriver || new URLSearchParams(location.search).get("render") === "1") {{
+      if (window.__hf || new URLSearchParams(location.search).get("render") === "1") {{
         document.body.classList.add("mav-render-mode");
       }}
       scaleToViewport(root);
@@ -293,6 +296,7 @@ def build_preview_v3(run_path: Path) -> dict[str, Any]:
             audio_src=None,
             timeline_id=f"mav_v3_{scene['id']}",
             initial_time=round(min(0.75, max(0.0, scene_duration - 0.1)), 3),
+            show_controls=True,
         )
         scene_path = scene_dir / f"{scene['id']}.html"
         scene_path.write_text(scene_html, encoding="utf-8")

@@ -7,3 +7,6 @@ voiceover_full.mp3
 runs
 renders
 /.playwright-cli
+mav-studio/node_modules/
+mav-studio/dist/
+mav-studio-api/data/

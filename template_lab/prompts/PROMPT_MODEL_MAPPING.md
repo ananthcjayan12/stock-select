@@ -6,7 +6,7 @@ The runtime source of truth is:
 template_lab/prompts/prompt_model_mapping.json
 ```
 
-Edit that JSON file when you want to change which provider, model, or output-token budget a prompt phase uses. Gemini is the default low-cost provider; Claude remains available through provider overrides.
+Edit that JSON file when you want to change which provider, model, or output-token budget a prompt phase uses. Gemini is the default low-cost provider for script and V2 planning tasks; V3 scene design defaults to Z.AI GLM 5.2. Claude remains available through provider overrides.
 
 ## Runtime Mapping
 
@@ -18,7 +18,7 @@ Edit that JSON file when you want to change which provider, model, or output-tok
 | `motion_director` | `gemini` | `gemini-3.1-flash-lite` | `claude-opus-4-8` | `64000` | `MAV_MOTION_DIRECTOR_MODEL` | `scene_choreography.json` | `--from-step 5` |
 | `asset_placer` | `gemini` | `gemini-3.1-flash-lite` | `claude-opus-4-8` | `64000` | `MAV_ASSET_PLACER_MODEL` | `scene_plan_v2.candidate.json` | `--from-step 5` |
 | `plan_repair` | `gemini` | `gemini-3.1-flash-lite` | `claude-sonnet-5` | `64000` | `MAV_PLAN_REPAIR_MODEL` | `scene_plan_v2.repair_candidate.json` | `--from-step 6` |
-| `v3_scene_designer` | `gemini` | `gemini-3.5-flash` | `claude-opus-4-8`; `glm-5.2` via `zai` | `64000` | `MAV_V3_SCENE_DESIGNER_MODEL` | `scene_plan_v3.json` | `--from-step 5` |
+| `v3_scene_designer` | `zai` | `glm-5.2` | `claude-opus-4-8`; `gemini-3.5-flash` | `64000` | `MAV_V3_SCENE_DESIGNER_MODEL` | `scene_plan_v3.json` | `--from-step 5` |
 
 ## Provider Selection
 
@@ -66,7 +66,7 @@ python3 template_lab/scripts/mav_generate.py \
   --confirm-paid-api
 ```
 
-Use GLM 5.2 from Z.AI only for V3 scene design:
+V3 scene design uses GLM 5.2 from Z.AI while the rest of the run can stay on Gemini:
 
 ```bash
 ZAI_API_KEY=... \
@@ -74,7 +74,6 @@ python3 template_lab/scripts/mav_generate.py \
   --run-id "$RUN_ID" \
   --v3 \
   --use-gemini \
-  --v3-scene-provider zai \
   --from-step 5 \
   --confirm-paid-api
 ```
@@ -136,5 +135,6 @@ python3 template_lab/scripts/mav_generate.py \
 - Supported model providers are `gemini`, `anthropic`, and `zai`. The `zai` provider currently maps `v3_scene_designer` to GLM 5.2 (`glm-5.2`) and uses `ZAI_API_KEY`, `ZHIPU_API_KEY`, or `BIGMODEL_API_KEY`.
 - Model overrides are `MAV_<TASK>_MODEL` for one task.
 - Max-token overrides are `MAV_MODEL_MAX_TOKENS` for all providers, `MAV_GEMINI_MAX_TOKENS`, `MAV_ANTHROPIC_MAX_TOKENS`, or `MAV_ZAI_MAX_TOKENS` for one provider, and `MAV_<TASK>_MAX_TOKENS` for one task.
+- V3 full-scene generation runs GLM 5.2 scene calls concurrently. The default is `MAV_V3_SCENE_CONCURRENCY=4`; single-scene regeneration still makes one call.
 - Z.AI context caching is automatic. Keep long repeated V3 instructions in the stable system prompt; the runtime logs `cached=` token counts when Z.AI reports cache usage.
 - `vox_reference_rules.txt` is a shared snippet, not a standalone model call. It is included in the `scene_architect` phase.

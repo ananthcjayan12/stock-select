@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stocks Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f2efe4; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #171714; }
+    .stage { position: relative; width: 100vw; height: 100vh; background: #f2efe4; overflow: hidden; }
+    .stage::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(#17171412 1px, transparent 1px), linear-gradient(90deg, #17171410 1px, transparent 1px); background-size: 38px 38px; }
+    .headline { position: absolute; left: 8%; top: 12%; font: 900 clamp(22px, 5vw, 54px)/.9 Georgia, serif; max-width: 58%; }
+    .ticker { position: absolute; right: 9%; top: 12%; border: 3px solid #171714; padding: .45rem .65rem; font-weight: 900; background: #fbf7ea; transform: rotate(2deg); }
+    svg { position: absolute; left: 9%; bottom: 14%; width: 68%; height: 42%; overflow: visible; }
+    .axis { stroke: #171714; stroke-width: 4; opacity: .75; }
+    .line { fill: none; stroke: #0f766e; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    .stamp { position: absolute; right: 9%; bottom: 18%; border: 6px solid #d97706; color: #d97706; padding: .35rem .55rem; font-weight: 1000; font-size: clamp(18px, 4vw, 42px); transform: rotate(-12deg) scale(.6); opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="headline">Retail attention breaks the chart</div>
+    <div class="ticker">$MAV</div>
+    <svg viewBox="0 0 900 420" aria-hidden="true">
+      <path class="axis" d="M40 350H850M40 40V350"></path>
+      <path class="line" d="M70 320 C180 315 190 270 285 268 S430 290 505 220 620 150 700 162 770 82 835 58"></path>
+    </svg>
+    <div class="stamp">CATALYST</div>
+  </div>
+  <script src="/api/template-assets/vendor/gsap.min.js"></script>
+  <script>
+    if (window.gsap) {
+      const line = document.querySelector(".line");
+      const length = line.getTotalLength();
+      gsap.set(line, { strokeDasharray: length, strokeDashoffset: length });
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: .5 });
+      tl.from(".headline", { y: 16, opacity: 0, duration: .5, ease: "power2.out" })
+        .to(line, { strokeDashoffset: 0, duration: 1.4, ease: "power2.inOut" }, .2)
+        .from(".ticker", { y: -30, opacity: 0, rotate: -5, duration: .45 }, .45)
+        .to(".stamp", { opacity: 1, scale: 1, duration: .35, ease: "back.out(2)" }, 1.25)
+        .to(".stage", { scale: 1.018, duration: 2.2, ease: "none" }, 0);
+    }
+  </script>
+</body>
+</html>

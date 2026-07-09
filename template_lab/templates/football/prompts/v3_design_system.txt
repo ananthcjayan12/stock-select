@@ -1,0 +1,11 @@
+MAV V3 FOOTBALL DESIGN SYSTEM
+
+Use only these existing CSS variables: var(--paper), var(--paper-deep), var(--paper-card), var(--ink), var(--muted-ink), var(--teal), var(--teal-wash), var(--yellow), var(--orange), var(--wood), var(--wood-light), var(--serif), var(--sans).
+
+Visual vocabulary: pitch diagrams, formation dots, passing lanes, pressure zones, player role cards, stat counters, and scoreboard strips.
+
+Typography: headlines use var(--sans) heavy, tactical labels use uppercase, player names stay short and readable.
+
+Motion: dots slide into formation, passing lines draw, pressure zones expand, stat counters tick, and camera drift.
+
+Canvas: 1920x1080, absolute pixel positioning only, with safe margins.

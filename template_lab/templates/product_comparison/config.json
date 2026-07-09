@@ -1,0 +1,25 @@
+{
+  "id": "product_comparison",
+  "name": "Product Comparison",
+  "description": "Sharp product explainers focused on tradeoffs, specs, pricing, and buyer decisions.",
+  "icon": "split-square-horizontal",
+  "color": "#2563eb",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "google_news",
+    "bonus": ["hacker_news"],
+    "google_news_queries": ["product launch 2026", "tech review comparison", "gadget comparison"],
+    "needs_custom_harvester": false
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Product or comparison", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Buyer angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": false,
+  "uses_harvester": false,
+  "default_duration": 60,
+  "default_tone": "clean product review editorial",
+  "prompt_overrides": {
+    "prompt_dir": "prompts"
+  }
+}

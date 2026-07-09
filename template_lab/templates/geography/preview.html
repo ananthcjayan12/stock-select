@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geography Preview</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #e0f2fe; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; }
+    .stage { position: relative; width: 100vw; height: 100vh; background: #e0f2fe; overflow: hidden; }
+    .stage::before { content: ""; position: absolute; inset: -20%; background: repeating-radial-gradient(circle at 52% 45%, transparent 0 28px, #0e74902e 30px 32px); }
+    .headline { position: absolute; left: 8%; top: 11%; font: 900 clamp(22px, 5.4vw, 58px)/.9 Georgia, serif; max-width: 68%; }
+    .globe { position: absolute; right: 8%; bottom: 9%; width: 38vw; max-width: 320px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #bae6fd, #0e7490); box-shadow: inset -22px -24px 0 #08334433; }
+    .land { position: absolute; background: #86efac; border-radius: 45%; opacity: .85; }
+    .land.a { left: 25%; top: 28%; width: 26%; height: 18%; }
+    .land.b { right: 19%; top: 42%; width: 30%; height: 24%; }
+    svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .route { fill: none; stroke: #f97316; stroke-width: 5; stroke-linecap: round; }
+    .callout { position: absolute; left: 10%; bottom: 17%; background: #fff7ed; border: 2px solid #f97316; padding: .45rem .65rem; font-weight: 1000; opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="headline">Terrain decides the deal</div>
+    <svg viewBox="0 0 900 500" aria-hidden="true"><path class="route" d="M120 350 C260 245 410 310 530 190 S690 120 790 210"></path></svg>
+    <div class="globe"><div class="land a"></div><div class="land b"></div></div>
+    <div class="callout">NEW ROUTE</div>
+  </div>
+  <script src="/api/template-assets/vendor/gsap.min.js"></script>
+  <script>
+    if (window.gsap) {
+      const route = document.querySelector(".route");
+      const length = route.getTotalLength();
+      gsap.set(route, { strokeDasharray: length, strokeDashoffset: length });
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: .45 });
+      tl.from(".headline", { y: 18, opacity: 0, duration: .5 })
+        .from(".globe", { scale: .75, opacity: 0, duration: .7, ease: "back.out(1.7)" }, .2)
+        .to(route, { strokeDashoffset: 0, duration: 1.15, ease: "power2.inOut" }, .55)
+        .to(".callout", { opacity: 1, y: -6, duration: .3 }, 1.35)
+        .to(".globe", { rotate: 10, duration: 2.3, ease: "none" }, 0)
+        .to(".stage", { scale: 1.014, duration: 2.3, ease: "none" }, 0);
+    }
+  </script>
+</body>
+</html>

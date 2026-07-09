@@ -1,0 +1,31 @@
+{
+  "id": "football",
+  "name": "Football Breakdown",
+  "description": "Tactical football stories using formations, transfer context, data, and match pressure.",
+  "icon": "goal",
+  "color": "#15803d",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "google_news",
+    "bonus": [],
+    "google_news_queries": [
+      "football tactical analysis",
+      "Premier League tactical analysis",
+      "Champions League tactical analysis",
+      "football transfer tactical fit",
+      "football match preview tactics"
+    ],
+    "needs_custom_harvester": false
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Club, player, or match", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Tactical angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": false,
+  "uses_harvester": false,
+  "default_duration": 60,
+  "default_tone": "tactical football documentary",
+  "prompt_overrides": {
+    "prompt_dir": "prompts"
+  }
+}

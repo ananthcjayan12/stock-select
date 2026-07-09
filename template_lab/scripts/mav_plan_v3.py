@@ -1,8 +1,10 @@
 """V3 generative scene planner: asks the model for HTML, CSS, and GSAP per scene."""
 from __future__ import annotations
 
+import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -86,6 +88,30 @@ def _headline_from_text(text: str) -> tuple[str, str]:
     return headline, support
 
 
+def _positive_int_env(name: str, default: int) -> int:
+    raw_value = os.getenv(name)
+    if not raw_value:
+        return default
+    try:
+        value = int(raw_value)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be a positive integer") from exc
+    if value <= 0:
+        raise RuntimeError(f"{name} must be a positive integer")
+    return value
+
+
+def _is_glm_52(provider: str, model: str) -> bool:
+    return provider == "zai" and model.strip().lower() == "glm-5.2"
+
+
+def _scene_generation_concurrency(provider: str, model: str, scene_count: int) -> int:
+    if scene_count <= 1:
+        return 1
+    default_workers = min(scene_count, 4) if _is_glm_52(provider, model) else 1
+    return min(scene_count, _positive_int_env("MAV_V3_SCENE_CONCURRENCY", default_workers))
+
+
 def load_v3_plan_with_scene_files(run_path: Path) -> dict[str, Any]:
     """Load scene_plan_v3.json and apply editable per-scene JSON overrides."""
     plan = read_json(run_path / "scene_plan_v3.json")
@@ -122,11 +148,13 @@ def generate_v3_scenes(
     design_system = load_prompt("v3_design_system")
     system_prompt = load_prompt("v3_scene_designer.system", design_system=design_system)
     resolved_model = model_config_for_task("v3_scene_designer", requested_max_tokens=64000)
+    scene_regen_instruction = os.getenv("MAV_SCENE_REGEN_INSTRUCTION", "").strip()
+    step_regen_instruction = os.getenv("MAV_STEP_REGEN_INSTRUCTION", "").strip()
+    director_instruction = scene_regen_instruction or step_regen_instruction
 
     title = narration.get("title", input_payload.get("topic", ""))
     topic = input_payload.get("topic", "")
     total_scenes = len(paragraphs_with_timing)
-    scenes = []
     existing_scenes: dict[str, dict[str, Any]] = {}
     if target_scene_id:
         existing_path = run_path / "scene_plan_v3.json"
@@ -143,15 +171,9 @@ def generate_v3_scenes(
         + (f" target_scene={target_scene_id}" if target_scene_id else "")
     )
 
-    for index, paragraph in enumerate(paragraphs_with_timing):
+    def generate_one_scene(index: int, paragraph: dict[str, Any]) -> dict[str, Any]:
         scene_id = f"scene_{index + 1:02d}"
         scene_number = index + 1
-        if target_scene_id and scene_id != target_scene_id:
-            if scene_id not in existing_scenes:
-                raise RuntimeError(f"Cannot preserve {scene_id}: missing from existing V3 plan")
-            scenes.append(existing_scenes[scene_id])
-            continue
-
         word_ts = _load_word_timestamps(run_path, [paragraph["id"]])
         word_timestamps = _format_word_timestamps(word_ts)
         previous_summary = paragraphs_with_timing[index - 1]["text"] if index > 0 else "(this is the first scene)"
@@ -179,6 +201,13 @@ def generate_v3_scenes(
             headline=headline,
             support_text=support,
         )
+        if director_instruction:
+            user_prompt += (
+                "\n\n=== DIRECTOR OVERRIDE FOR THIS REGENERATION ===\n"
+                f"{director_instruction}\n"
+                "Honor this direction while preserving narration timing, safety rules, output markers, "
+                "and the established design system."
+            )
 
         word_count = len(re.findall(r"\b[\w']+\b", paragraph["text"]))
         _log(
@@ -214,12 +243,45 @@ def generate_v3_scenes(
             "scene_gsap": scene_gsap,
             "raw_response": response,
         }
-        scenes.append(scene)
         write_json(run_path / "v3_scenes" / f"{scene_id}.json", scene)
         _log(
             f"{scene_id}: saved v3_scenes/{scene_id}.json "
             f"(html={len(scene_html):,} chars, gsap={len(scene_gsap):,} chars)"
         )
+        return scene
+
+    scenes: list[dict[str, Any] | None] = [None] * total_scenes
+    generation_jobs: list[tuple[int, dict[str, Any]]] = []
+    for index, paragraph in enumerate(paragraphs_with_timing):
+        scene_id = f"scene_{index + 1:02d}"
+        if target_scene_id and scene_id != target_scene_id:
+            if scene_id not in existing_scenes:
+                raise RuntimeError(f"Cannot preserve {scene_id}: missing from existing V3 plan")
+            scenes[index] = existing_scenes[scene_id]
+            continue
+        generation_jobs.append((index, paragraph))
+
+    workers = _scene_generation_concurrency(resolved_model.provider, resolved_model.model, len(generation_jobs))
+    _log(f"dispatching {len(generation_jobs)} scene model call(s) with concurrency={workers}")
+    if workers == 1:
+        for index, paragraph in generation_jobs:
+            scenes[index] = generate_one_scene(index, paragraph)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            future_to_index = {
+                executor.submit(generate_one_scene, index, paragraph): index for index, paragraph in generation_jobs
+            }
+            try:
+                for future in as_completed(future_to_index):
+                    scenes[future_to_index[future]] = future.result()
+            except Exception:
+                for future in future_to_index:
+                    future.cancel()
+                raise
+
+    ordered_scenes = [scene for scene in scenes if scene is not None]
+    if len(ordered_scenes) != total_scenes:
+        raise RuntimeError("V3 scene generation ended with missing scene outputs")
 
     plan = {
         "version": "3.0",
@@ -227,9 +289,9 @@ def generate_v3_scenes(
         "run_id": input_payload["run_id"],
         "title": title,
         "duration": timing["audio_duration_seconds"],
-        "scene_count": len(scenes),
-        "scenes": scenes,
+        "scene_count": len(ordered_scenes),
+        "scenes": ordered_scenes,
     }
     write_json(run_path / "scene_plan_v3.json", plan)
-    _log(f"wrote scene_plan_v3.json with {len(scenes)} scenes")
+    _log(f"wrote scene_plan_v3.json with {len(ordered_scenes)} scenes")
     return plan

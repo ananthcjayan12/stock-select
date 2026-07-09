@@ -1,0 +1,23 @@
+{
+  "id": "stocks",
+  "name": "Stocks Catalyst",
+  "description": "Retail attention, market fundamentals, and grounded catalyst research.",
+  "icon": "line-chart",
+  "color": "#0f766e",
+  "preview": "preview.html",
+  "discovery": {
+    "primary": "apewisdom_stocktwits",
+    "bonus": ["yahoo", "nasdaq", "gemini_search"],
+    "google_news_queries": ["stock market catalyst today", "retail stocks trending"],
+    "needs_custom_harvester": true
+  },
+  "input_fields": [
+    {"key": "topic", "label": "Ticker or catalyst", "type": "text", "source": "discovery"},
+    {"key": "custom_angle", "label": "Editorial angle", "type": "textarea", "required": false}
+  ],
+  "uses_selector": true,
+  "uses_harvester": true,
+  "default_duration": 60,
+  "default_tone": "investigative business editorial",
+  "prompt_overrides": {}
+}
