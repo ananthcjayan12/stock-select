@@ -24,6 +24,7 @@ STRUCTURAL RULES:
 8. The story must feel like a compressed corporate case study, not an earnings recap.
 9. Every number must be framed as a clue, weapon, pressure point, or plot twist.
 10. claim_ids MUST use only these top-level IDs when possible: raw_numbers, grounded_research, current_target. Do not invent dotted claim IDs unless the source fact itself used them.
+11. The skeleton must be evergreen. Use absolute dates, seasons, quarters, or years for time-sensitive facts; never use date-relative phrasing such as today, now, currently, recently, this week, this season, or latest.
 
 Output JSON schema:
 {

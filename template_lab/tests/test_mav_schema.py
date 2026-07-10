@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import os
+import shutil
 from argparse import Namespace
 import unittest
 import sys
@@ -69,6 +71,22 @@ class MavSchemaTest(unittest.TestCase):
         narration["paragraphs"][0]["claim_ids"] = ["raw_numbers.currentPrice"]
         violations = validate_narration(narration, payload)
         self.assertFalse(any(v.code == "UNKNOWN_CLAIM_ID" for v in violations))
+
+    def test_narration_rejects_date_relative_language(self) -> None:
+        payload = self.sample_input()
+        narration = self.sample_narration()
+        narration["paragraphs"][0]["text"] = "Today, memory demand turns server capacity into a source of market power and pricing pressure."
+        narration["elevenlabs_narration"] = " ".join(item["text"] for item in narration["paragraphs"])
+        violations = validate_narration(narration, payload)
+        self.assertTrue(any(v.code == "NARRATION_DATE_RELATIVE_LANGUAGE" for v in violations))
+
+    def test_narration_rejects_symbol_damaged_words(self) -> None:
+        payload = self.sample_input()
+        narration = self.sample_narration()
+        narration["paragraphs"][0]["text"] = "A key player named Hern%ndez becomes impossible to pronounce cleanly in narration."
+        narration["elevenlabs_narration"] = " ".join(item["text"] for item in narration["paragraphs"])
+        violations = validate_narration(narration, payload)
+        self.assertTrue(any(v.code == "NARRATION_DAMAGED_WORD" for v in violations))
 
     def test_prompt_loading(self) -> None:
         sys.path.insert(0, str(ROOT))
@@ -155,6 +173,88 @@ class MavSchemaTest(unittest.TestCase):
             self.assertEqual(_scene_generation_concurrency("gemini", "gemini-3.5-flash", 6), 1)
         with patch.dict("os.environ", {"MAV_V3_SCENE_CONCURRENCY": "6"}, clear=True):
             self.assertEqual(_scene_generation_concurrency("gemini", "gemini-3.5-flash", 6), 6)
+
+    def test_v3_html_repair_scopes_css_and_removes_shell_wrappers(self) -> None:
+        from mav_validate_v3 import normalize_scene_html_for_shell
+
+        html, actions = normalize_scene_html_for_shell(
+            """
+            <div class="v3-scene-content">
+              <div id="b01_card" class="card">Text</div>
+            </div>
+            <style>
+              .camera { transform: scale(2); }
+              #b01_card, .card { color: var(--paper); }
+            </style>
+            """,
+            "scene_09",
+        )
+        self.assertIn("removed redundant v3-scene-content wrapper", actions)
+        self.assertIn('data-scene-id="scene_09"] #b01_card', html)
+        self.assertIn('data-scene-id="scene_09"] .card', html)
+        self.assertNotIn(".camera", html)
+
+    def test_v3_validation_rejects_undefined_css_variables(self) -> None:
+        from mav_validate_v3 import validate_scene_html
+
+        violations = validate_scene_html("<div></div><style>#x { color: var(--font-headline); }</style>", "scene_01")
+        self.assertTrue(any(violation.code == "UNDEFINED_CSS_VARIABLE" for violation in violations))
+
+    def test_cost_ledger_summarizes_priced_model_usage(self) -> None:
+        from mav_costs import cost_summary_for_run, record_audio_usage, record_model_usage
+        from mav_schema import run_dir
+
+        run_id = "cost-ledger-test"
+        path = run_dir(run_id)
+        if path.exists():
+            shutil.rmtree(path)
+        pricing = {
+            "models": {
+                "gemini:gemini-test": {
+                    "input_usd_per_million": 1.0,
+                    "cached_input_usd_per_million": 0.25,
+                    "output_usd_per_million": 2.0,
+                }
+            }
+        }
+        try:
+            with patch.dict(
+                os.environ,
+                {
+                    "MAV_RUN_ID": run_id,
+                    "MAV_MODEL_PRICING_JSON": json.dumps(pricing),
+                },
+                clear=True,
+            ):
+                record_model_usage(
+                    task="script_writing",
+                    provider="gemini",
+                    model="gemini-test",
+                    usage={
+                        "prompt_token_count": 1000,
+                        "cached_content_token_count": 200,
+                        "candidates_token_count": 500,
+                    },
+                    response_id="test-response",
+                )
+                record_audio_usage(
+                    provider="gemini",
+                    model="gemini-tts-test",
+                    voice_id="Kore",
+                    text="cached narration",
+                    cache_reused=True,
+                )
+            summary = cost_summary_for_run(path)
+            self.assertIsNotNone(summary)
+            assert summary is not None
+            self.assertEqual(summary["priced_records"], 2)
+            self.assertEqual(summary["unpriced_records"], 0)
+            self.assertAlmostEqual(summary["estimated_cost_usd"], 0.00185)
+            self.assertEqual(summary["by_task"]["script_writing"]["calls"], 1)
+            self.assertEqual(summary["by_task"]["audio_generation"]["estimated_cost_usd"], 0.0)
+        finally:
+            if path.exists():
+                shutil.rmtree(path)
 
     def test_local_repair_headline_truncation(self) -> None:
         plan = {"scenes": [{"id": "s1", "display_text": {"headline": "This Is A Very Long Headline That Exceeds Six Words Limit", "support": ""}}]}

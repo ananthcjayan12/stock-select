@@ -6,9 +6,9 @@
   "color": "#0e7490",
   "preview": "preview.html",
   "discovery": {
-    "primary": "wikipedia_current_events",
+    "primary": "google_news",
     "bonus": ["google_news"],
-    "google_news_queries": ["geopolitics news today", "infrastructure megaproject", "geography discovery"],
+    "google_news_queries": ["geopolitics breaking news", "global infrastructure project news", "shipping route disruption", "border conflict news", "climate migration infrastructure news"],
     "needs_custom_harvester": false
   },
   "input_fields": [
@@ -21,5 +21,12 @@
   "default_tone": "clear geopolitical explainer",
   "prompt_overrides": {
     "prompt_dir": "prompts"
+  },
+  "visual_identity": {
+    "persona": "National Geographic documentary cartographer and geopolitical analyst",
+    "composition_style": "map-first explainer — the camera drifts over geographic canvases, borders draw, terrain reveals",
+    "motion_style": "coastlines draw via strokeDashoffset, terrain overlays fade in, city labels reveal progressively, compass rose spins in, scale bars extend, wind arrows trace routes",
+    "required_elements": ["inline_svg_map", "coordinate_labels", "terrain_overlay", "compass_rose", "scale_bar", "city_pin", "border_line", "wind_arrow"],
+    "forbidden_elements": ["financial_chart", "candlestick", "stock_counter", "pitch_diagram", "formation_dots", "scoreboard", "spec_card", "performance_bar"]
   }
 }

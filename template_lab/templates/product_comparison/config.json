@@ -8,7 +8,7 @@
   "discovery": {
     "primary": "google_news",
     "bonus": ["hacker_news"],
-    "google_news_queries": ["product launch 2026", "tech review comparison", "gadget comparison"],
+    "google_news_queries": ["new tech product launch", "smartphone launch", "AI gadget launch", "laptop review", "headphones review"],
     "needs_custom_harvester": false
   },
   "input_fields": [
@@ -21,5 +21,12 @@
   "default_tone": "clean product review editorial",
   "prompt_overrides": {
     "prompt_dir": "prompts"
+  },
+  "visual_identity": {
+    "persona": "MKBHD-meets-The Verge tech reviewer — clean, modern, data-driven visual storytelling",
+    "composition_style": "side-by-side product comparison on clean minimal backgrounds — spec grids, price reveals, winner callouts",
+    "motion_style": "spec rows reveal one by one, winner highlight slides in, price tags drop, feature comparison bars fill simultaneously, verdict stamp slams at payoff",
+    "required_elements": ["split_screen_comparison", "spec_row", "feature_bar", "price_tag", "verdict_stamp", "winner_callout", "rating_meter"],
+    "forbidden_elements": ["geographic_map", "pitch_diagram", "formation_dots", "archival_document", "historical_timeline", "compass_rose", "terrain_overlay", "financial_candlestick"]
   }
 }

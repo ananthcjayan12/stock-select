@@ -3,16 +3,19 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from models.run import NarrationUpdate, RenderRequest, RunCreate, RunExecuteRequest
+from models.run import NarrationUpdate, RenderRequest, RunCreate, RunExecuteRequest, RunSettingsUpdate
 from services.pipeline_runner import (
     create_run,
+    delete_run,
     execute_run,
     get_narration,
     get_run,
     list_runs,
     render_run,
+    stop_run,
     stream_logs,
     update_narration,
+    update_run_settings,
 )
 
 
@@ -40,10 +43,34 @@ def one_run(run_id: str) -> dict[str, object]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.put("/{run_id}/settings")
+def save_settings(run_id: str, payload: RunSettingsUpdate) -> dict[str, object]:
+    try:
+        return {"run": update_run_settings(run_id, payload.settings).model_dump(mode="json")}
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/{run_id}/execute")
 def execute(run_id: str, payload: RunExecuteRequest) -> dict[str, object]:
     try:
         return {"run": execute_run(run_id, payload).model_dump(mode="json")}
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{run_id}/stop")
+def stop(run_id: str) -> dict[str, object]:
+    try:
+        return {"run": stop_run(run_id).model_dump(mode="json")}
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete("/{run_id}")
+def delete(run_id: str) -> dict[str, object]:
+    try:
+        return delete_run(run_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

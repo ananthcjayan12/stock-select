@@ -7,8 +7,9 @@ Rules:
 2. Paragraphs: exactly 6 to 8.
 3. Each paragraph: 16-25 spoken words.
 4. Start after the first paragraph with natural transitions.
-5. Explain why the historical detail matters now.
+5. Explain the lasting consequence of the historical detail.
 6. Use only supplied claim IDs when possible: grounded_research, current_target, editorial_angle.
 7. The elevenlabs_narration field must match paragraph texts after bracketed performance tags are removed.
+8. Make the script evergreen. Use absolute dates, seasons, quarters, or years for time-sensitive facts; never use date-relative phrasing such as today, now, right now, currently, recently, this week, this season, latest, at the moment, or as of.
 
 Return strict JSON with title, target_duration_seconds, spoken_word_count, paragraphs, and elevenlabs_narration.

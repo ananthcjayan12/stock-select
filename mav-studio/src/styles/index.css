@@ -124,7 +124,7 @@ button:disabled {
 }
 
 .sidebar-list button,
-.run-table button {
+.run-select-button {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
@@ -137,7 +137,7 @@ button:disabled {
 }
 
 .sidebar-list button span,
-.run-table button span {
+.run-select-button span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -145,15 +145,15 @@ button:disabled {
 }
 
 .sidebar-list button small,
-.run-table button small {
+.run-select-button small {
   color: var(--muted);
   font-size: 12px;
 }
 
 .sidebar-list button:hover,
 .sidebar-list button.is-selected,
-.run-table button:hover,
-.run-table button.is-selected {
+.run-row:hover,
+.run-row.is-selected {
   border-color: var(--border);
   background: var(--surface-muted);
 }
@@ -215,7 +215,8 @@ h2 {
 .icon-button,
 .text-button,
 .primary-button,
-.secondary-button {
+.secondary-button,
+.danger-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -236,7 +237,8 @@ h2 {
 
 .text-button,
 .primary-button,
-.secondary-button {
+.secondary-button,
+.danger-button {
   padding: 0 12px;
 }
 
@@ -244,6 +246,16 @@ h2 {
   color: #ffffff;
   border-color: #18181b;
   background: #18181b;
+}
+
+.danger-button {
+  color: #ffffff;
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.danger-icon {
+  color: var(--red);
 }
 
 .secondary-button:hover,
@@ -465,6 +477,13 @@ textarea:focus {
   font-size: 13px;
 }
 
+.settings-save-button {
+  margin-left: auto;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -478,7 +497,7 @@ textarea:focus {
 
 .model-map-row {
   display: grid;
-  grid-template-columns: minmax(96px, .8fr) minmax(108px, .62fr) minmax(150px, 1.35fr);
+  grid-template-columns: minmax(116px, .9fr) minmax(112px, .62fr) minmax(180px, 1.4fr);
   gap: 8px;
   align-items: center;
 }
@@ -653,11 +672,19 @@ button.step:hover {
 }
 
 .log-panel,
-.artifact-panel {
+.artifact-panel,
+.cost-panel {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
+}
+
+.side-panel-stack {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
 }
 
 .mini-heading {
@@ -712,6 +739,59 @@ button.step:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cost-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cost-total strong {
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.cost-total span,
+.cost-task-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cost-task-list {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.cost-task-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+}
+
+.cost-task-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.cost-task-row strong {
+  font-size: 12px;
+}
+
+.cost-task-row small {
+  grid-column: 1 / -1;
 }
 
 .scene-grid {
@@ -818,13 +898,35 @@ button.step:hover {
   gap: 6px;
 }
 
-.run-table button {
+.run-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.run-select-button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   min-height: 42px;
   padding: 0 10px;
+}
+
+.run-delete-button {
+  margin-right: 4px;
+}
+
+.empty-state {
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  font-size: 13px;
 }
 
 .error-banner {

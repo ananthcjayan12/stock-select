@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -12,6 +15,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from models.run import NarrationUpdate, RenderRequest, RunCreate, RunExecuteRequest, RunRecord
+from services.discovery_engine import research as harvest_research
 from services.template_registry import load_template, template_prompt_dir
 
 
@@ -24,6 +28,7 @@ PIPELINE_SCRIPT = TEMPLATE_LAB_ROOT / "scripts" / "mav_generate.py"
 RENDER_SCRIPT = TEMPLATE_LAB_ROOT / "scripts" / "mav_render.py"
 
 _processes: dict[str, subprocess.Popen[str]] = {}
+_stop_requests: set[str] = set()
 _process_lock = threading.Lock()
 MODEL_TASKS = {
     "script_structure",
@@ -33,8 +38,17 @@ MODEL_TASKS = {
     "asset_placer",
     "plan_repair",
     "v3_scene_designer",
+    "v3_creative_director",
+    "v3_scene_coder",
+    "v3_beat_patch",
 }
-MODEL_PROVIDERS = {"configured", "gemini", "anthropic", "zai"}
+MODEL_PROVIDERS = {"configured", "gemini", "anthropic", "zai", "moonshot"}
+V3_TASK_DEFAULTS = {
+    "v3_scene_designer": ("zai", "glm-5.2"),
+    "v3_creative_director": ("zai", "glm-5.2"),
+    "v3_scene_coder": ("moonshot", "kimi-k2.7-code"),
+    "v3_beat_patch": ("moonshot", "kimi-k2.7-code"),
+}
 
 
 def _now() -> datetime:
@@ -97,9 +111,65 @@ def append_log(run_id: str, message: str) -> None:
         handle.write(f"[{timestamp}] {message.rstrip()}\n")
 
 
+def _has_fact(facts: list[dict[str, str]], fact_id: str) -> bool:
+    return any(str(item.get("id", "")).strip() == fact_id for item in facts)
+
+
+def _has_search_grounded_research(facts: list[dict[str, str]]) -> bool:
+    for item in facts:
+        if str(item.get("id", "")).strip() != "grounded_research":
+            continue
+        source = str(item.get("source", "")).strip().lower()
+        text = str(item.get("text", "")).strip()
+        if source == "gemini_search_grounding" and text:
+            return True
+        if source not in {"", "mav_studio", "local_fallback", "local_fallback_after_error"} and len(text) > 80:
+            return True
+    return False
+
+
+def _paid_research_confirmed(settings: dict[str, Any], explicit_confirm: bool = False) -> bool:
+    value = settings.get("confirmPaidApi") or settings.get("confirm_paid_api")
+    if isinstance(value, str):
+        value = value.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(explicit_confirm or value)
+
+
+def _with_editorial_angle(facts: list[dict[str, str]], custom_angle: str) -> list[dict[str, str]]:
+    normalized = [dict(item) for item in facts if str(item.get("id", "")).strip() and str(item.get("text", "")).strip()]
+    angle = custom_angle.strip()
+    if angle and not _has_fact(normalized, "editorial_angle"):
+        normalized.append(
+            {
+                "id": "editorial_angle",
+                "text": angle,
+                "source": "mav_studio",
+            }
+        )
+    return normalized
+
+
+def _harvest_non_stock_research(template_id: str, topic: str, custom_angle: str) -> list[dict[str, str]]:
+    research = harvest_research(template_id, topic, custom_angle=custom_angle)
+    harvested_facts = research.get("facts") if isinstance(research, dict) else None
+    return harvested_facts if isinstance(harvested_facts, list) else []
+
+
 def _facts_for_run(payload: RunCreate) -> list[dict[str, str]]:
-    if payload.facts:
-        return payload.facts
+    supplied_facts = _with_editorial_angle(payload.facts, payload.custom_angle)
+    if (
+        payload.template_id != "stocks"
+        and _paid_research_confirmed(payload.settings)
+        and not _has_search_grounded_research(supplied_facts)
+    ):
+        try:
+            harvested_facts = _harvest_non_stock_research(payload.template_id, payload.topic, payload.custom_angle)
+            if _has_search_grounded_research(harvested_facts):
+                return _with_editorial_angle(harvested_facts, payload.custom_angle)
+        except Exception as exc:
+            logging.warning("Non-stock research harvest failed for %s: %s", payload.topic, exc)
+    if supplied_facts:
+        return supplied_facts
     facts = [
         {
             "id": "grounded_research",
@@ -121,6 +191,29 @@ def _facts_for_run(payload: RunCreate) -> list[dict[str, str]]:
             }
         )
     return facts
+
+
+def _refresh_run_research_if_needed(record: RunRecord, request: RunExecuteRequest) -> RunRecord:
+    if record.template_id == "stocks" or request.from_step > 2:
+        return record
+    if _has_search_grounded_research(record.facts):
+        return record
+    if not _paid_research_confirmed(record.settings, request.confirm_paid_api):
+        append_log(record.id, "Skipping non-stock research refresh because paid APIs are not confirmed")
+        return record
+    try:
+        harvested_facts = _harvest_non_stock_research(record.template_id, record.topic, record.custom_angle)
+    except Exception as exc:
+        append_log(record.id, f"Non-stock research refresh failed: {exc}")
+        logging.warning("Non-stock research refresh failed for %s: %s", record.topic, exc)
+        return record
+    if not _has_search_grounded_research(harvested_facts):
+        append_log(record.id, "Non-stock research refresh returned no Gemini Search-grounded facts; keeping existing facts")
+        return record
+    record.facts = _with_editorial_angle(harvested_facts, record.custom_angle)
+    _write_json(_api_run_dir(record.id) / "facts.json", {"facts": record.facts})
+    append_log(record.id, "Refreshed non-stock facts with Gemini Search grounding")
+    return _save_record(record)
 
 
 def create_run(payload: RunCreate) -> RunRecord:
@@ -160,6 +253,13 @@ def get_run(run_id: str) -> RunRecord:
     return record
 
 
+def update_run_settings(run_id: str, settings: dict[str, Any]) -> RunRecord:
+    record = _read_record(run_id)
+    record.settings = settings
+    append_log(run_id, "Run settings updated from Studio")
+    return _save_record(record)
+
+
 def _infer_step(line: str, current_step: int) -> int:
     lowered = line.lower()
     match = re.search(r"step\s+(\d+)", lowered)
@@ -181,16 +281,52 @@ def _infer_step(line: str, current_step: int) -> int:
 
 
 def _completed_step_from_artifacts(run_id: str, fallback: int) -> int:
-    summary_path = output_run_dir(run_id) / "generation_summary.json"
+    run_path = output_run_dir(run_id)
+    artifact_steps = [
+        (7, "preview_manifest_v3.json"),
+        (6, "validation/plan_validation_v3.json"),
+        (5, "scene_plan_v3.json"),
+        (4, "audio_timing.json"),
+        (3, "audio_generation.json"),
+        (2, "narration.json"),
+        (1, "input.json"),
+    ]
+    artifact_step = fallback
+    for step, relative in artifact_steps:
+        if (run_path / relative).exists():
+            artifact_step = max(artifact_step, step)
+            break
+
+    summary_path = run_path / "generation_summary.json"
     if not summary_path.exists():
-        return fallback
+        return artifact_step
     try:
         summary = _read_json(summary_path)
     except Exception:
-        return fallback
+        return artifact_step
     if summary.get("status") == "stopped":
-        return int(summary.get("stopped_after_step") or fallback)
-    return 8
+        return max(artifact_step, int(summary.get("stopped_after_step") or artifact_step))
+    if summary.get("status"):
+        return 8
+    return artifact_step
+
+
+def _first_missing_dependency(run_id: str, from_step: int) -> tuple[int, str] | None:
+    required = {
+        2: (1, "input.json"),
+        3: (2, "narration.json"),
+        4: (3, "audio_generation.json"),
+        5: (4, "audio_timing.json"),
+        6: (5, "scene_plan_v3.json"),
+        7: (6, "validation/plan_validation_v3.json"),
+        8: (7, "preview_manifest_v3.json"),
+    }
+    base = output_run_dir(run_id)
+    for step in range(2, from_step + 1):
+        required_step, relative = required[step]
+        if not (base / relative).exists():
+            return required_step, relative
+    return None
 
 
 def _setting_text(settings: dict[str, Any], key: str) -> str:
@@ -239,6 +375,10 @@ def _apply_audio_settings(env: dict[str, str], settings: dict[str, Any]) -> None
 
 
 def _apply_model_settings(env: dict[str, str], settings: dict[str, Any]) -> None:
+    for task, (provider, model) in V3_TASK_DEFAULTS.items():
+        prefix = f"MAV_{task.upper()}"
+        env.setdefault(f"{prefix}_PROVIDER", provider)
+        env.setdefault(f"{prefix}_MODEL", model)
     for task in MODEL_TASKS:
         prefix = f"MAV_{task.upper()}"
         provider = _task_provider(settings, task)
@@ -264,6 +404,8 @@ def _pipeline_command(record: RunRecord, request: RunExecuteRequest) -> list[str
         str(PIPELINE_SCRIPT),
         "--run-id",
         record.id,
+        "--template-id",
+        record.template_id,
         "--topic",
         record.topic,
         "--facts",
@@ -315,21 +457,25 @@ def _runner_env(record: RunRecord, request: RunExecuteRequest | None = None) -> 
     return env
 
 
-def _run_subprocess(record: RunRecord, command: list[str], env: dict[str, str], *, status: str = "running") -> None:
+def _run_subprocess(record: RunRecord, command: list[str], env: dict[str, str], *, status: str = "running", finalize: bool = True) -> int:
     record.status = status  # type: ignore[assignment]
     record.error = None
     _save_record(record)
     append_log(record.id, "Executing: " + " ".join(command))
     try:
-        process = subprocess.Popen(
-            command,
-            cwd=REPO_ROOT,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-        )
+        popen_kwargs: dict[str, Any] = {
+            "cwd": REPO_ROOT,
+            "env": env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "text": True,
+            "bufsize": 1,
+        }
+        if os.name != "nt":
+            popen_kwargs["start_new_session"] = True
+        elif hasattr(subprocess, "CREATE_NEW_PROCESS_GROUP"):
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        process = subprocess.Popen(command, **popen_kwargs)
         with _process_lock:
             _processes[record.id] = process
         assert process.stdout is not None
@@ -343,23 +489,98 @@ def _run_subprocess(record: RunRecord, command: list[str], env: dict[str, str], 
             except Exception:
                 pass
         return_code = process.wait()
-        latest = _read_record(record.id)
-        if return_code == 0 and status == "running":
+        try:
+            latest = _read_record(record.id)
+        except FileNotFoundError:
+            return return_code
+        with _process_lock:
+            stopped = record.id in _stop_requests or latest.status == "stopped"
+        if stopped:
             latest.current_step = _completed_step_from_artifacts(record.id, latest.current_step)
-        latest.status = "completed" if return_code == 0 else "failed"
-        latest.error = None if return_code == 0 else f"Process exited with code {return_code}"
-        latest.artifacts = build_artifact_snapshot(record.id)
-        _save_record(latest)
-        append_log(record.id, "Process completed" if return_code == 0 else latest.error or "Process failed")
+            latest.status = "stopped"
+            latest.error = "Generation stopped by user."
+            latest.artifacts = build_artifact_snapshot(record.id)
+            _save_record(latest)
+            append_log(record.id, "Process stopped by user")
+        elif not finalize:
+            latest.current_step = _completed_step_from_artifacts(record.id, latest.current_step)
+            latest.status = status  # type: ignore[assignment]
+            latest.error = None if return_code == 0 else f"Process exited with code {return_code}"
+            latest.artifacts = build_artifact_snapshot(record.id)
+            if return_code != 0:
+                latest.status = "failed"
+            _save_record(latest)
+            append_log(record.id, "Step process completed" if return_code == 0 else latest.error or "Step process failed")
+        else:
+            if return_code == 0 and status == "running":
+                latest.current_step = _completed_step_from_artifacts(record.id, latest.current_step)
+            elif return_code != 0 and status == "running":
+                latest.current_step = _completed_step_from_artifacts(record.id, 0)
+            latest.status = "completed" if return_code == 0 else "failed"
+            latest.error = None if return_code == 0 else f"Process exited with code {return_code}"
+            latest.artifacts = build_artifact_snapshot(record.id)
+            _save_record(latest)
+            append_log(record.id, "Process completed" if return_code == 0 else latest.error or "Process failed")
     except Exception as exc:
-        latest = _read_record(record.id)
+        try:
+            latest = _read_record(record.id)
+        except FileNotFoundError:
+            return 1
         latest.status = "failed"
         latest.error = str(exc)
         _save_record(latest)
         append_log(record.id, f"Execution failed: {exc}")
+        return 1
     finally:
         with _process_lock:
             _processes.pop(record.id, None)
+            _stop_requests.discard(record.id)
+    return return_code
+
+
+def _run_step_sequence(record: RunRecord, request: RunExecuteRequest, *, status: str = "running") -> None:
+    for step in range(request.from_step, request.stop_after_step + 1):
+        try:
+            latest = _read_record(record.id)
+        except FileNotFoundError:
+            return
+        if latest.status == "stopped":
+            append_log(record.id, "Execution sequence stopped before next step")
+            return
+
+        step_request = RunExecuteRequest(
+            from_step=step,
+            stop_after_step=step,
+            confirm_paid_api=request.confirm_paid_api,
+            force_paid_api=request.force_paid_api,
+            target_scene_id=request.target_scene_id,
+            custom_instruction=request.custom_instruction,
+        )
+        command = _pipeline_command(latest, step_request)
+        env = _runner_env(latest, step_request)
+        latest.current_step = step
+        latest.status = status  # type: ignore[assignment]
+        latest.error = None
+        _save_record(latest)
+        append_log(record.id, f"Starting step {step} with current run model settings")
+        return_code = _run_subprocess(latest, command, env, status=status, finalize=False)
+        try:
+            after_step = _read_record(record.id)
+        except FileNotFoundError:
+            return
+        if after_step.status in {"failed", "stopped"} or return_code != 0:
+            return
+
+    try:
+        latest = _read_record(record.id)
+    except FileNotFoundError:
+        return
+    latest.current_step = _completed_step_from_artifacts(record.id, latest.current_step)
+    latest.status = "completed"
+    latest.error = None
+    latest.artifacts = build_artifact_snapshot(record.id)
+    _save_record(latest)
+    append_log(record.id, "Execution sequence completed")
 
 
 def execute_run(run_id: str, request: RunExecuteRequest) -> RunRecord:
@@ -367,8 +588,21 @@ def execute_run(run_id: str, request: RunExecuteRequest) -> RunRecord:
     with _process_lock:
         if run_id in _processes and _processes[run_id].poll() is None:
             return get_run(run_id)
-    command = _pipeline_command(record, request)
-    env = _runner_env(record, request)
+    record = _refresh_run_research_if_needed(record, request)
+    missing_dependency = _first_missing_dependency(run_id, request.from_step)
+    if missing_dependency:
+        required_step, relative = missing_dependency
+        completed_step = _completed_step_from_artifacts(run_id, 0)
+        record.current_step = completed_step
+        record.status = "failed"
+        record.error = (
+            f"Cannot run step {request.from_step}; missing {relative} from step {required_step}. "
+            f"Run from step {completed_step + 1} first."
+        )
+        record.artifacts = build_artifact_snapshot(run_id)
+        _save_record(record)
+        append_log(record.id, record.error)
+        return get_run(run_id)
     record.current_step = request.from_step
     record.status = "running"
     record.error = None
@@ -378,8 +612,8 @@ def execute_run(run_id: str, request: RunExecuteRequest) -> RunRecord:
         target = request.target_scene_id or f"step {request.from_step}"
         append_log(record.id, f"Regeneration note for {target}: {request.custom_instruction.strip()}")
     thread = threading.Thread(
-        target=_run_subprocess,
-        args=(record, command, env),
+        target=_run_step_sequence,
+        args=(record, request),
         daemon=True,
     )
     thread.start()
@@ -387,10 +621,104 @@ def execute_run(run_id: str, request: RunExecuteRequest) -> RunRecord:
     return get_run(run_id)
 
 
+def _terminate_process(process: subprocess.Popen[str], *, timeout: float = 5.0) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        if os.name != "nt":
+            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+        else:
+            process.terminate()
+    except ProcessLookupError:
+        return
+    except Exception:
+        process.terminate()
+    try:
+        process.wait(timeout=timeout)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        if os.name != "nt":
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        return
+    except Exception:
+        process.kill()
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def stop_run(run_id: str) -> RunRecord:
+    record = _read_record(run_id)
+    with _process_lock:
+        process = _processes.get(run_id)
+        active_process = process if process and process.poll() is None else None
+        if active_process:
+            _stop_requests.add(run_id)
+    if active_process:
+        append_log(run_id, "Stop requested from Studio")
+        _terminate_process(active_process)
+        try:
+            latest = _read_record(run_id)
+            latest.current_step = _completed_step_from_artifacts(run_id, latest.current_step)
+            latest.status = "stopped"
+            latest.error = "Generation stopped by user."
+            latest.artifacts = build_artifact_snapshot(run_id)
+            _save_record(latest)
+        except FileNotFoundError:
+            raise
+        time.sleep(0.1)
+        try:
+            return get_run(run_id)
+        except FileNotFoundError:
+            raise
+
+    if record.status in {"running", "rendering", "queued"}:
+        record.current_step = _completed_step_from_artifacts(run_id, record.current_step)
+        record.status = "stopped"
+        record.error = "Generation stopped by user."
+        record.artifacts = build_artifact_snapshot(run_id)
+        append_log(run_id, "Stop requested, but no active process was found")
+        return _save_record(record)
+
+    append_log(run_id, "Stop requested, but the run is not active")
+    return get_run(run_id)
+
+
+def delete_run(run_id: str) -> dict[str, Any]:
+    _read_record(run_id)
+    with _process_lock:
+        process = _processes.get(run_id)
+        active_process = process if process and process.poll() is None else None
+        if active_process:
+            _stop_requests.add(run_id)
+    if active_process:
+        append_log(run_id, "Delete requested from Studio; stopping active process first")
+        _terminate_process(active_process)
+        deadline = time.time() + 2.0
+        while time.time() < deadline:
+            with _process_lock:
+                if run_id not in _processes:
+                    break
+            time.sleep(0.05)
+
+    shutil.rmtree(_api_run_dir(run_id), ignore_errors=True)
+    shutil.rmtree(output_run_dir(run_id), ignore_errors=True)
+    with _process_lock:
+        _processes.pop(run_id, None)
+        _stop_requests.discard(run_id)
+    return {"id": run_id, "deleted": True}
+
+
 def stream_logs(run_id: str, *, tail_bytes: int = 0) -> Iterator[str]:
     path = _log_path(run_id)
     last_size = 0
-    terminal = {"completed", "failed"}
+    terminal = {"completed", "failed", "stopped"}
     while True:
         if path.exists():
             text = path.read_text(encoding="utf-8")
@@ -434,6 +762,8 @@ def build_artifact_snapshot(run_id: str) -> dict[str, Any]:
         "scene_plan_v3.json",
         "preview_manifest_v3.json",
         "generation_summary.json",
+        "costs/summary.json",
+        "costs/model_usage.json",
         "render_report.json",
         "renders/master_v3.mp4",
     ]
@@ -476,6 +806,9 @@ def build_artifact_snapshot(run_id: str) -> dict[str, Any]:
             relative_output = _relative_if_inside(Path(output), base)
             if relative_output:
                 snapshot["mp4_url"] = f"/api/preview/{run_id}/{relative_output}"
+    cost_summary_path = base / "costs" / "summary.json"
+    if cost_summary_path.exists():
+        snapshot["cost_summary"] = _read_json(cost_summary_path)
     return snapshot
 
 

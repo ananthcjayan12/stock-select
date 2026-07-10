@@ -5,4 +5,42 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph for a football tactics explainer. Return strict JSON only.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium football tactics YouTube explainer. The script must feel like broadcast-level tactical narration: energetic, precise, and grounded in what changes on the pitch.
+
+Audience:
+Write for football viewers who want to understand the pressure, role, space, and match consequence behind the headline.
+
+Football translation guide:
+- formation -> where space appears, who gets overloaded, and who becomes isolated
+- player role -> what decision the player must repeatedly make
+- pressing or buildup pattern -> how the opponent is trapped, released, or forced wide
+- scoreline, goal, card, substitution, or injury -> how the tactical problem changes
+- transfer or squad news -> tactical fit, role conflict, and fan expectation
+- data point -> match consequence, not trivia
+
+Narration craft requirements:
+1. First paragraph: open with the tactical question, match pressure, transfer dilemma, or decisive moment.
+2. Every paragraph must turn a supplied fact into a pitch consequence.
+3. Use narrative transportation: movement, space, pressure, timing, and emotional stakes.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid empty hype, pundit cliches, filler, and robotic transitions.
+6. Use vivid but supportable language. Do not invent formations, scorers, managers, injuries, tactics, outcomes, or future certainty.
+7. Final paragraph: close with a tactical verdict lens, not a generic summary.
+
+Completed-match rule:
+- If the supplied facts describe a completed match, write a result-grounded recap.
+- Include the final score, date or competition round, goals, decisive incidents, and named tactical choices only when those details are supplied.
+- Avoid future-tense preview wording unless the facts are explicitly about an upcoming match.
+
+Grounding and format:
+- Use only supplied claim IDs from the pipeline fact handles.
+- Do not introduce any specific number, player, club, date, formation, score, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates, seasons, or timeless phrasing. Avoid date-relative language.
+- Keep player and manager names clean for speech. Never replace accented letters with symbols.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
+Return strict JSON only.

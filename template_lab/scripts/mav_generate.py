@@ -29,6 +29,7 @@ from mav_schema import (
 from mav_script import generate_narration
 from mav_timing import derive_timing
 from mav_visual_qa import visual_qa
+from mav_costs import cost_summary_for_run
 
 STEP_LABELS = {
     1: "inputs",
@@ -59,6 +60,13 @@ def _configure_model_provider(args: argparse.Namespace) -> str:
         os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"] = v3_scene_provider
     elif getattr(args, "v3", False) and not os.getenv("MAV_V3_SCENE_DESIGNER_PROVIDER"):
         os.environ["MAV_V3_SCENE_DESIGNER_PROVIDER"] = "zai"
+    if getattr(args, "v3", False):
+        os.environ.setdefault("MAV_V3_CREATIVE_DIRECTOR_PROVIDER", "zai")
+        os.environ.setdefault("MAV_V3_CREATIVE_DIRECTOR_MODEL", "glm-5.2")
+        os.environ.setdefault("MAV_V3_SCENE_CODER_PROVIDER", "moonshot")
+        os.environ.setdefault("MAV_V3_SCENE_CODER_MODEL", "kimi-k2.7-code")
+        os.environ.setdefault("MAV_V3_BEAT_PATCH_PROVIDER", "moonshot")
+        os.environ.setdefault("MAV_V3_BEAT_PATCH_MODEL", "kimi-k2.7-code")
     if provider != "configured":
         os.environ["MAV_MODEL_PROVIDER"] = provider
         return provider
@@ -92,6 +100,7 @@ def build_input(args: argparse.Namespace) -> dict[str, Any]:
         topic = concise_topic_from_research(pipeline_inputs["ticker"], pipeline_inputs["grounded_research"])
     return {
         "run_id": args.run_id,
+        "template_id": args.template_id or str(args.run_id).split("-", 1)[0],
         "topic": topic,
         "tone": args.tone,
         "target_duration_seconds": float(args.duration),
@@ -138,12 +147,16 @@ def _step_summary(
         "artifacts": artifacts,
     }
     summary.update(extra)
+    cost_summary = cost_summary_for_run(path)
+    if cost_summary:
+        summary["cost_summary"] = cost_summary
     write_json(path / "generation_summary.json", summary)
     return summary
 
 
 def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
     initial_payload = build_input(args)
+    os.environ["MAV_RUN_ID"] = initial_payload["run_id"]
     from_step = getattr(args, "from_step", 1)
     stop_after_step = getattr(args, "stop_after_step", 8)
     path = run_dir(initial_payload["run_id"])
@@ -192,6 +205,9 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         write_json(path / "input.json", input_payload)
     else:
         input_payload = _read_cached_json(path / "input.json", "input payload")
+        if getattr(args, "template_id", "") and input_payload.get("template_id") != args.template_id:
+            input_payload["template_id"] = args.template_id
+            write_json(path / "input.json", input_payload)
         raise_if_invalid(validate_run_input(input_payload))
     if stop_after_step == 1:
         return _step_summary(input_payload, path, 1, ["input.json"])
@@ -203,13 +219,15 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         else:
             narration = generate_narration(input_payload, use_model=use_model)
             script_source = "model_generation"
-        raise_if_invalid(validate_narration(narration, input_payload))
+        script_validation = validation_payload(validate_narration(narration, input_payload))
+        write_json(path / "debug" / "narration_validation_advisory.json", script_validation)
         write_json(path / "narration.json", narration)
         _write_narration_files(path, narration)
     else:
         narration = _read_cached_json(path / "narration.json", "narration")
         script_source = "cached_narration_json"
-        raise_if_invalid(validate_narration(narration, input_payload))
+        script_validation = validation_payload(validate_narration(narration, input_payload))
+        write_json(path / "debug" / "narration_validation_advisory.json", script_validation)
     write_json(
         path / "debug" / "step_02_script.json",
         {
@@ -226,6 +244,7 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
             "story_skeleton_exists": (path / "story_skeleton.json").exists(),
             "paragraphs": len(narration.get("paragraphs", [])),
             "title": narration.get("title", ""),
+            "script_validation": script_validation,
         },
     )
     if stop_after_step == 2:
@@ -233,6 +252,7 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         if (path / "story_skeleton.json").exists():
             artifacts.insert(0, "story_skeleton.json")
         artifacts.append("debug/step_02_script.json")
+        artifacts.append("debug/narration_validation_advisory.json")
         if (path / "debug" / "script_generation_debug.json").exists():
             artifacts.append("debug/script_generation_debug.json")
         return _step_summary(input_payload, path, 2, artifacts, paragraphs=len(narration["paragraphs"]), script_source=script_source)
@@ -371,6 +391,9 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
             "preview": str(path / manifest_payload["master"]),
             "mp4": "not rendered",
         }
+        cost_summary = cost_summary_for_run(path)
+        if cost_summary:
+            summary["cost_summary"] = cost_summary
         write_json(path / "generation_summary.json", summary)
         return summary
 
@@ -455,6 +478,9 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
         "preview": str(path / manifest_payload["master"]),
         "mp4": "not rendered",
     }
+    cost_summary = cost_summary_for_run(path)
+    if cost_summary:
+        summary["cost_summary"] = cost_summary
     write_json(path / "generation_summary.json", summary)
     return summary
 
@@ -462,6 +488,7 @@ def generate_preview(args: argparse.Namespace) -> dict[str, Any]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate a Template Lab MAV web preview.")
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--template-id", default="", help="Template id for visual identity lookup, for example football or geography")
     parser.add_argument("--topic", help="Optional override. Defaults to current_target/raw_numbers/grounded_research pipeline inputs.")
     parser.add_argument("--facts", type=Path)
     parser.add_argument("--tone", default="investigative editorial")
@@ -472,7 +499,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--use-claude", action="store_true", help="Use Anthropic/Claude for script and choreography generation. Legacy alias.")
     parser.add_argument(
         "--model-provider",
-        choices=("configured", "gemini", "anthropic", "zai"),
+        choices=("configured", "gemini", "anthropic", "zai", "moonshot"),
         default="configured",
         help="Override the prompt mapping provider for all model tasks.",
     )

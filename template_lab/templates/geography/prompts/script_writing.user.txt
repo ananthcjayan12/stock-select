@@ -5,4 +5,36 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph for a geography explainer. Return strict JSON only.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium geography or geopolitics YouTube explainer. The script must make the viewer feel that the map itself is causing the story.
+
+Audience:
+Write for curious viewers who want clear geographic logic, human consequence, and political or economic stakes without textbook narration.
+
+Geography translation guide:
+- location -> strategic position, access, isolation, vulnerability, or leverage
+- terrain, rivers, seas, mountains, borders -> constraints that shape human decisions
+- ports, roads, rail, pipelines, or routes -> bottlenecks, shortcuts, exposure, or dependence
+- resources and climate -> pressure on states, cities, trade, food, energy, or migration
+- population or city data -> lived consequences for real communities
+- political actors -> incentives created by geography, not abstract headlines
+
+Narration craft requirements:
+1. First paragraph: open with a map paradox, geographic constraint, or concrete place-based tension.
+2. Every paragraph must turn a supplied fact into a cause, bottleneck, risk, or human consequence.
+3. Use narrative transportation: visual map language, movement, scale, tension, and cause-and-effect.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid textbook voice, bureaucratic wording, filler, and robotic transitions.
+6. Use vivid but supportable language. Do not add unsupported borders, distances, political motives, casualty figures, or future predictions.
+7. Final paragraph: close with a clear watch signal or explanatory lens, not a generic summary.
+
+Grounding and format:
+- Use only supplied claim IDs from the pipeline fact handles.
+- Do not introduce any specific number, place, date, actor, route, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates or timeless phrasing. Avoid date-relative language.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
+Return strict JSON only.

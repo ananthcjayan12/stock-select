@@ -10,6 +10,7 @@ Rules:
 3. Every beat must be anchored to the supplied facts.
 4. Use only supplied claim IDs when possible: grounded_research, current_target, editorial_angle.
 5. Total beats: minimum 6, maximum 8.
+6. Keep the skeleton evergreen. Use absolute dates, seasons, quarters, or years for time-sensitive facts; never use date-relative phrasing such as today, now, currently, recently, this week, this season, or latest.
 
 Output JSON schema:
 {"beats":[{"beat_id":"beat_01","beat_type":"hook","one_sentence_summary":"string","key_number_or_claim":"string","emotional_register":"string","claim_ids":["grounded_research"]}]}

@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from mav_schema import LAB_ROOT, MODEL_CONFIG
+from mav_costs import record_model_usage
 
 PROMPT_MODEL_MAPPING_PATH = LAB_ROOT / "prompts" / "prompt_model_mapping.json"
 DEFAULT_MODEL_MAX_TOKENS = 64000
 GEMINI_TIMEOUT_MILLISECONDS = 600_000
 ZAI_CHAT_COMPLETIONS_URL = "https://api.z.ai/api/paas/v4/chat/completions"
-SUPPORTED_MODEL_PROVIDERS = {"anthropic", "gemini", "zai"}
+MOONSHOT_CHAT_COMPLETIONS_URL = "https://api.moonshot.ai/v1/chat/completions"
+SUPPORTED_MODEL_PROVIDERS = {"anthropic", "gemini", "zai", "moonshot"}
 
 
 @dataclass(frozen=True)
@@ -154,6 +156,8 @@ def _api_key_for_provider(provider: str) -> str | None:
         return os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if provider == "zai":
         return os.getenv("ZAI_API_KEY") or os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")
+    if provider == "moonshot":
+        return os.getenv("MOONSHOT_API_KEY")
     raise RuntimeError(f"Unsupported model provider {provider!r}")
 
 
@@ -164,6 +168,8 @@ def _api_key_hint(provider: str) -> str:
         return "GEMINI_API_KEY or GOOGLE_API_KEY"
     if provider == "zai":
         return "ZAI_API_KEY, ZHIPU_API_KEY, or BIGMODEL_API_KEY"
+    if provider == "moonshot":
+        return "MOONSHOT_API_KEY"
     return "provider API key"
 
 
@@ -219,6 +225,8 @@ def call_model_json(
         return _call_gemini_json(resolved, system=system, user=user, output_schema=output_schema)
     if resolved.provider == "zai":
         return _call_zai_json(resolved, system=system, user=user, output_schema=output_schema)
+    if resolved.provider == "moonshot":
+        return _call_moonshot_json(resolved, system=system, user=user)
     raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
 
 
@@ -241,6 +249,8 @@ def call_model_text(
         return _call_gemini_text(resolved, system=system, user=user)
     if resolved.provider == "zai":
         return _call_zai_text(resolved, system=system, user=user)
+    if resolved.provider == "moonshot":
+        return _call_moonshot_text(resolved, system=system, user=user)
     raise RuntimeError(f"Unsupported model provider {resolved.provider!r}")
 
 
@@ -308,6 +318,13 @@ def _call_anthropic_json(
             "refusing to use incomplete/non-schema output"
         )
 
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=data.get("usage") or {},
+        response_id=data.get("id"),
+    )
     text = "\n".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
     return _extract_json(text, resolved.task, "anthropic", output_schema)
 
@@ -345,6 +362,13 @@ def _call_anthropic_text(
     if stop_reason in {"max_tokens", "refusal"}:
         raise RuntimeError(f"Anthropic {resolved.task} call stopped with {stop_reason}")
 
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=data.get("usage") or {},
+        response_id=data.get("id"),
+    )
     return "\n".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text")
 
 
@@ -458,6 +482,13 @@ def _call_zai(
         detail = exc.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"Z.AI {resolved.task} call failed with HTTP {exc.code}: {detail}") from exc
     _log_zai_usage(resolved.task, data)
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=data.get("usage") or {},
+        response_id=data.get("id"),
+    )
     return data
 
 
@@ -482,6 +513,79 @@ def _call_zai_text(
     return _zai_response_text(data, resolved.task)
 
 
+def _call_moonshot(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+    json_mode: bool,
+) -> dict[str, Any]:
+    """Call Moonshot AI (Kimi K2) via their OpenAI-compatible REST API."""
+    payload: dict[str, Any] = {
+        "model": resolved.model,
+        "max_tokens": resolved.max_tokens,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    if not resolved.model.strip().lower().startswith(("kimi-k2.6", "kimi-k2.7")):
+        payload["temperature"] = 0.2
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    request = urllib.request.Request(
+        MOONSHOT_CHAT_COMPLETIONS_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {_api_key_for_provider('moonshot')}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=600) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Moonshot {resolved.task} call failed with HTTP {exc.code}: {detail}") from exc
+    usage = data.get("usage", {})
+    print(
+        f"Moonshot {resolved.task} usage: prompt={usage.get('prompt_tokens', '?')} "
+        f"completion={usage.get('completion_tokens', '?')}",
+        file=sys.stderr,
+        flush=True,
+    )
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=usage,
+        response_id=data.get("id"),
+    )
+    return data
+
+
+def _call_moonshot_text(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+) -> str:
+    data = _call_moonshot(resolved, system=system, user=user, json_mode=False)
+    return data["choices"][0]["message"]["content"].strip()
+
+
+def _call_moonshot_json(
+    resolved: ResolvedModelConfig,
+    *,
+    system: str,
+    user: str,
+) -> dict[str, Any]:
+    data = _call_moonshot(resolved, system=system, user=user, json_mode=True)
+    text = data["choices"][0]["message"]["content"].strip()
+    return _extract_json(text, resolved.task, "moonshot", None)
+
+
 def _gemini_response_text(response: Any) -> str:
     text = (getattr(response, "text", None) or "").strip()
     if text:
@@ -504,6 +608,25 @@ def _gemini_finish_reasons(response: Any) -> list[str]:
         if reason is not None:
             reasons.append(str(reason))
     return reasons
+
+
+def _gemini_usage(response: Any) -> dict[str, Any]:
+    usage = getattr(response, "usage_metadata", None) or getattr(response, "usageMetadata", None)
+    if usage is None:
+        return {}
+    payload: dict[str, Any] = {}
+    for source, target in (
+        ("prompt_token_count", "prompt_token_count"),
+        ("candidates_token_count", "candidates_token_count"),
+        ("total_token_count", "total_token_count"),
+        ("cached_content_token_count", "cached_content_token_count"),
+    ):
+        value = getattr(usage, source, None)
+        if value is not None:
+            payload[target] = value
+    if isinstance(usage, dict):
+        payload.update(usage)
+    return payload
 
 
 def _call_gemini_json(
@@ -546,6 +669,13 @@ def _call_gemini_json(
     if any(reason in joined_reasons for reason in ("SAFETY", "RECITATION", "PROHIBITED")):
         raise RuntimeError(f"Gemini {resolved.task} call stopped with {finish_reasons}")
 
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=_gemini_usage(response),
+        response_id=None,
+    )
     return _extract_json(_gemini_response_text(response), resolved.task, "gemini", output_schema)
 
 
@@ -582,4 +712,11 @@ def _call_gemini_text(
     if any(reason in joined_reasons for reason in ("SAFETY", "RECITATION", "PROHIBITED")):
         raise RuntimeError(f"Gemini {resolved.task} call stopped with {finish_reasons}")
 
+    record_model_usage(
+        task=resolved.task,
+        provider=resolved.provider,
+        model=resolved.model,
+        usage=_gemini_usage(response),
+        response_id=None,
+    )
     return _gemini_response_text(response)

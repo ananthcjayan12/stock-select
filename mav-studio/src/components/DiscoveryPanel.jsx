@@ -1,42 +1,7 @@
-import { Check, Loader2, Mic2, Play, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Check, Loader2, Mic2, Play, Plus, Save, Search, SlidersHorizontal } from "lucide-react";
+import { LLM_TASKS } from "../modelOptions";
 
 const GEMINI_TTS_VOICES = ["Kore", "Puck", "Charon", "Zephyr", "Fenrir", "Leda", "Orus", "Aoede"];
-
-const LLM_TASKS = [
-  {
-    key: "script_structure",
-    label: "Script outline",
-    providers: {
-      gemini: "gemini-3.1-flash-lite",
-      anthropic: "claude-sonnet-5"
-    }
-  },
-  {
-    key: "script_writing",
-    label: "Script writing",
-    providers: {
-      gemini: "gemini-3.1-flash-lite",
-      anthropic: "claude-opus-4-8"
-    }
-  },
-  {
-    key: "v3_scene_designer",
-    label: "V3 scenes",
-    providers: {
-      zai: "glm-5.2",
-      gemini: "gemini-3.5-flash",
-      anthropic: "claude-opus-4-8"
-    }
-  },
-  {
-    key: "plan_repair",
-    label: "Plan repair",
-    providers: {
-      gemini: "gemini-3.1-flash-lite",
-      anthropic: "claude-sonnet-5"
-    }
-  }
-];
 
 function formatDate(value) {
   if (!value) return "";
@@ -54,11 +19,13 @@ export function DiscoveryPanel({
   customAngle,
   settings,
   busy,
+  activeRun,
   onRefresh,
   onSelectSuggestion,
   onTopicChange,
   onAngleChange,
   onSettingsChange,
+  onSaveSettings,
   onCreateRun,
   onCreateAndRun
 }) {
@@ -79,8 +46,8 @@ export function DiscoveryPanel({
     });
   };
 
-  const changeTaskProvider = (task, provider, defaultModel) => {
-    updateLlmTask(task, { provider, model: defaultModel });
+  const changeTaskProvider = (task, provider, models) => {
+    updateLlmTask(task, { provider, model: models[0] });
   };
 
   return (
@@ -187,27 +154,39 @@ export function DiscoveryPanel({
         <div className="settings-subhead">
           <SlidersHorizontal size={15} />
           <strong>LLM mapping</strong>
+          <button
+            className="text-button settings-save-button"
+            type="button"
+            onClick={onSaveSettings}
+            disabled={busy}
+            title={activeRun ? "Save settings to this run and local defaults" : "Save local defaults"}
+          >
+            <Save size={14} />
+            Save
+          </button>
         </div>
         <div className="model-map">
           {LLM_TASKS.map((task) => {
             const current = (settings.llmMap || {})[task.key] || {};
             const provider = current.provider || Object.keys(task.providers)[0];
+            const models = task.providers[provider] || task.providers[Object.keys(task.providers)[0]];
+            const model = models.includes(current.model) ? current.model : models[0];
             return (
               <div className="model-map-row" key={task.key}>
                 <span>{task.label}</span>
                 <select
                   value={provider}
-                  onChange={(event) => changeTaskProvider(task.key, event.target.value, task.providers[event.target.value] || "")}
+                  onChange={(event) => changeTaskProvider(task.key, event.target.value, task.providers[event.target.value] || [])}
                 >
                   {Object.entries(task.providers).map(([providerKey]) => (
                     <option value={providerKey} key={providerKey}>{providerKey}</option>
                   ))}
                 </select>
-                <input
-                  value={current.model || ""}
-                  onChange={(event) => updateLlmTask(task.key, { model: event.target.value })}
-                  placeholder={task.providers[provider] || "Model"}
-                />
+                <select value={model} onChange={(event) => updateLlmTask(task.key, { provider, model: event.target.value })}>
+                  {models.map((modelName) => (
+                    <option value={modelName} key={modelName}>{modelName}</option>
+                  ))}
+                </select>
               </div>
             );
           })}

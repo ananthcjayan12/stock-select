@@ -8,7 +8,7 @@
   "discovery": {
     "primary": "google_news",
     "bonus": [],
-    "google_news_queries": ["new car 2026", "electric vehicle review", "car comparison"],
+    "google_news_queries": ["new car launch", "electric vehicle launch", "new EV price", "car recall", "car review"],
     "needs_custom_harvester": false
   },
   "input_fields": [
@@ -21,5 +21,12 @@
   "default_tone": "cinematic automotive editorial",
   "prompt_overrides": {
     "prompt_dir": "prompts"
+  },
+  "visual_identity": {
+    "persona": "Top Gear-meets-Bloomberg automotive documentary presenter — technical precision with cinematic style",
+    "composition_style": "spec sheet meets racetrack — technical diagrams, performance numbers, silhouette comparisons on dark or track-surface backgrounds",
+    "motion_style": "spec numbers slam in from the side, acceleration bars fill left-to-right, lap timer counts up, car silhouettes slide in for comparison, RPM gauges sweep, range bars drain",
+    "required_elements": ["spec_card", "performance_bar", "silhouette_comparison", "lap_timer", "acceleration_chart", "range_indicator", "price_comparison"],
+    "forbidden_elements": ["geographic_map", "pitch_diagram", "formation_dots", "financial_candlestick", "archival_evidence_board", "historical_document", "compass_rose"]
   }
 }

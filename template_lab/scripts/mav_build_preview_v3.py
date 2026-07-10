@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from mav_schema import dependency_hashes, read_json, sha256_file, sha256_text, write_json
-from mav_validate_v3 import sanitize_html
+from mav_validate_v3 import normalize_scene_html_for_shell
 
 
 def _load_plan_with_scene_overrides(run_path: Path) -> dict[str, Any]:
@@ -48,13 +48,15 @@ def _scene_section(scene: dict[str, Any]) -> str:
     sid = html_mod.escape(scene["id"])
     start = float(scene["start"])
     duration = float(scene["duration"])
-    scene_html = sanitize_html(scene["scene_html"])
+    scene_html, _ = normalize_scene_html_for_shell(scene["scene_html"], scene["id"])
 
     return f"""
       <section class="mav-scene mav-v3-scene" data-scene-id="{sid}" data-start="{start}" data-duration="{duration}" style="--scene-start:{start}s;--scene-duration:{duration}s">
         <div class="paper-bg"></div>
         <div class="camera">
-          {scene_html}
+          <div class="v3-scene-content">
+            {scene_html}
+          </div>
         </div>
         <div class="grain"></div>
         <div class="vignette"></div>

@@ -86,6 +86,42 @@ class MavValidateV3Test(unittest.TestCase):
         self.assertIn("<style>", repaired["scenes"][0]["scene_html"])
         self.assertEqual(validate_v3_plan(repaired), [])
 
+    def test_repair_collapses_duplicate_scene_scope(self) -> None:
+        plan = {
+            "scenes": [
+                {
+                    "id": "scene_01",
+                    "start": 0,
+                    "duration": 4,
+                    "scene_html": """
+                    <div id="b01_pitch_diagram">
+                      <svg><rect class="pitch-line" x="0" y="0" width="100" height="100"></rect></svg>
+                    </div>
+                    <style>
+                      [data-scene-id="scene_01"] #b01_pitch_diagram {
+                        position:absolute;
+                        background:var(--paper-deep);
+                      }
+                      .mav-v3-scene[data-scene-id="scene_01"] [data-scene-id="scene_01"] .pitch-line {
+                        fill:none;
+                        stroke:var(--teal);
+                      }
+                    </style>
+                    """,
+                    "scene_gsap": "function initScene(tl, start, dur) { tl.to({}, {}, start); }",
+                }
+            ]
+        }
+
+        repaired, repairs = repair_v3_plan(plan)
+
+        self.assertTrue(repairs)
+        html = repaired["scenes"][0]["scene_html"]
+        self.assertNotIn('.mav-v3-scene[data-scene-id="scene_01"] [data-scene-id="scene_01"]', html)
+        self.assertIn('.mav-v3-scene[data-scene-id="scene_01"] #b01_pitch_diagram', html)
+        self.assertIn('.mav-v3-scene[data-scene-id="scene_01"] .pitch-line', html)
+        self.assertEqual(validate_v3_plan(repaired), [])
+
 
 if __name__ == "__main__":
     unittest.main()

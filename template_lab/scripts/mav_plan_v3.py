@@ -1,6 +1,7 @@
 """V3 generative scene planner: asks the model for HTML, CSS, and GSAP per scene."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -101,6 +102,59 @@ def _positive_int_env(name: str, default: int) -> int:
     return value
 
 
+def _default_visual_identity() -> dict[str, Any]:
+    return {
+        "persona": "documentary filmmaker",
+        "composition_style": "evidence-based documentary with paper surfaces and editorial typography",
+        "motion_style": "progressive reveals, camera drift, paper drops, stamp hits",
+        "required_elements": [],
+        "forbidden_elements": [],
+    }
+
+
+def _load_template_visual_identity(template_id: str) -> dict[str, Any]:
+    """Load the visual_identity block from the template's config.json."""
+    config_path = LAB_ROOT / "templates" / template_id / "config.json"
+    if not config_path.exists():
+        _log(f"template config not found for '{template_id}', using default visual identity")
+        return _default_visual_identity()
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        identity = config.get("visual_identity")
+        if identity:
+            return identity
+        _log(f"no visual_identity in '{template_id}' config, using default")
+    except Exception as exc:  # noqa: BLE001
+        _log(f"failed to load template config for '{template_id}': {exc}")
+    return _default_visual_identity()
+
+
+def _group_beats_into_scenes(
+    paragraphs: list[dict[str, Any]],
+    beats_per_scene: int = 3,
+) -> list[list[dict[str, Any]]]:
+    """Group consecutive narration paragraphs into multi-beat scene groups."""
+    groups: list[list[dict[str, Any]]] = []
+    for i in range(0, len(paragraphs), beats_per_scene):
+        groups.append(paragraphs[i : i + beats_per_scene])
+    return groups
+
+
+def _validate_layout_json(layout: dict[str, Any], scene_id: str) -> None:
+    """Validate that element IDs and GSAP target_ids match across all beats."""
+    for beat in layout.get("beats", []):
+        beat_id = beat.get("beat_id", "?")
+        element_ids = {el["id"] for el in beat.get("layout", {}).get("elements", [])}
+        gsap_targets = {entry["target_id"] for entry in beat.get("gsap_choreography", [])}
+        # Warn on mismatches but do not hard-fail; the coder may still resolve them
+        unmatched_targets = gsap_targets - element_ids
+        if unmatched_targets:
+            _log(
+                f"WARNING {scene_id} beat {beat_id}: GSAP targets not in elements: "
+                + ", ".join(sorted(unmatched_targets))
+            )
+
+
 def _is_glm_52(provider: str, model: str) -> bool:
     return provider == "zai" and model.strip().lower() == "glm-5.2"
 
@@ -140,21 +194,48 @@ def generate_v3_scenes(
     *,
     target_scene_id: str | None = None,
 ) -> dict[str, Any]:
-    """Generate V3 scene HTML for each narration paragraph."""
-    from mav_models import call_model_text, model_config_for_task
+    """Generate V3 scenes using the two-step GLM-5.2 (creative director) → Kimi K2 (coder) pipeline."""
+    from mav_models import call_model_json, call_model_text, model_config_for_task
 
     run_path = run_dir(input_payload["run_id"])
     paragraphs_with_timing = _merge_narration_timing(narration, timing)
+    template_id = input_payload.get("template_id", "stocks")
+    visual_identity = _load_template_visual_identity(template_id)
+
+    # Build system prompts with visual identity injected
     design_system = load_prompt("v3_design_system")
-    system_prompt = load_prompt("v3_scene_designer.system", design_system=design_system)
-    resolved_model = model_config_for_task("v3_scene_designer", requested_max_tokens=64000)
+    creative_director_system = load_prompt(
+        "v3_creative_director.system",
+        design_system=design_system,
+        template_persona=visual_identity["persona"],
+        template_composition_style=visual_identity["composition_style"],
+        template_required_elements=", ".join(visual_identity.get("required_elements", [])) or "(none specified)",
+        template_forbidden_elements=", ".join(visual_identity.get("forbidden_elements", [])) or "(none specified)",
+    )
+    coder_system = load_prompt("v3_scene_coder.system")
+    # Legacy full-code system prompt kept for single-scene regeneration fallback
+    legacy_system = load_prompt(
+        "v3_scene_designer.system",
+        design_system=design_system,
+        template_persona=visual_identity["persona"],
+        template_composition_style=visual_identity["composition_style"],
+        template_required_elements=", ".join(visual_identity.get("required_elements", [])) or "(none specified)",
+        template_forbidden_elements=", ".join(visual_identity.get("forbidden_elements", [])) or "(none specified)",
+    )
+
+    resolved_creative = model_config_for_task("v3_creative_director", requested_max_tokens=16000)
     scene_regen_instruction = os.getenv("MAV_SCENE_REGEN_INSTRUCTION", "").strip()
     step_regen_instruction = os.getenv("MAV_STEP_REGEN_INSTRUCTION", "").strip()
     director_instruction = scene_regen_instruction or step_regen_instruction
 
     title = narration.get("title", input_payload.get("topic", ""))
     topic = input_payload.get("topic", "")
-    total_scenes = len(paragraphs_with_timing)
+
+    # Group beats into multi-beat scene groups
+    beats_per_scene = int(os.getenv("MAV_V3_BEATS_PER_SCENE", "2"))
+    scene_groups = _group_beats_into_scenes(paragraphs_with_timing, beats_per_scene)
+    total_scenes = len(scene_groups)
+
     existing_scenes: dict[str, dict[str, Any]] = {}
     if target_scene_id:
         existing_path = run_path / "scene_plan_v3.json"
@@ -162,114 +243,140 @@ def generate_v3_scenes(
             raise RuntimeError("--v3-scene-id requires an existing scene_plan_v3.json")
         existing_plan = load_v3_plan_with_scene_files(run_path)
         existing_scenes = {scene["id"]: scene for scene in existing_plan.get("scenes", [])}
-        if target_scene_id not in {f"scene_{index + 1:02d}" for index in range(total_scenes)}:
-            raise RuntimeError(f"Unknown V3 scene id {target_scene_id!r}; expected scene_01 through scene_{total_scenes:02d}")
+
     _log(
-        "starting scene generation: "
-        f"run={input_payload['run_id']} scenes={total_scenes} "
-        f"provider={resolved_model.provider} model={resolved_model.model} max_tokens={resolved_model.max_tokens}"
+        f"starting scene generation: run={input_payload['run_id']} "
+        f"beats={len(paragraphs_with_timing)} beats_per_scene={beats_per_scene} "
+        f"scene_groups={total_scenes} template={template_id}"
         + (f" target_scene={target_scene_id}" if target_scene_id else "")
     )
 
-    def generate_one_scene(index: int, paragraph: dict[str, Any]) -> dict[str, Any]:
-        scene_id = f"scene_{index + 1:02d}"
-        scene_number = index + 1
-        word_ts = _load_word_timestamps(run_path, [paragraph["id"]])
-        word_timestamps = _format_word_timestamps(word_ts)
-        previous_summary = paragraphs_with_timing[index - 1]["text"] if index > 0 else "(this is the first scene)"
-        next_summary = (
-            paragraphs_with_timing[index + 1]["text"] if index < total_scenes - 1 else "(this is the final scene)"
-        )
-        visual_thesis = f"Visualize the core idea: {paragraph['text'][:120]}"
-        headline, support = _headline_from_text(paragraph["text"])
+    def generate_scene_group(group_index: int, beat_group: list[dict[str, Any]]) -> dict[str, Any]:
+        scene_id = f"scene_{group_index + 1:02d}"
+        scene_number = group_index + 1
+        canvas_start = beat_group[0]["start"]
+        canvas_end = beat_group[-1]["end"]
+        canvas_duration = canvas_end - canvas_start
 
-        user_prompt = load_prompt(
-            "v3_scene_designer.user",
-            scene_id=scene_id,
-            start_time=f"{paragraph['start']:.3f}",
-            duration=f"{paragraph['duration']:.3f}",
-            scene_number=str(scene_number),
-            total_scenes=str(total_scenes),
-            narration_text=paragraph["text"],
-            word_timestamps=word_timestamps,
-            title=title,
-            topic=topic,
-            previous_scene_summary=previous_summary,
-            next_scene_summary=next_summary,
-            beat_label=paragraph["beat_label"],
-            visual_thesis=visual_thesis,
-            headline=headline,
-            support_text=support,
+        # Collect word timestamps for all beats in this group
+        all_para_ids = [p["id"] for p in beat_group]
+        word_ts = _load_word_timestamps(run_path, all_para_ids)
+        word_timestamps = _format_word_timestamps(word_ts)
+
+        # Build beats summary for creative director prompt
+        beats_summary_lines = []
+        for beat_index, paragraph in enumerate(beat_group):
+            beat_num = f"b{beat_index + 1:02d}"
+            beats_summary_lines.append(
+                f"BEAT {beat_num} [{paragraph['beat_label']}] "
+                f"time={paragraph['start']:.2f}s\u2013{paragraph['end']:.2f}s "
+                f"({paragraph['duration']:.2f}s):\n{paragraph['text']}"
+            )
+        beats_summary = "\n\n".join(beats_summary_lines)
+
+        creative_user_prompt = (
+            f"SCENE: {scene_id}\n"
+            f"SCENE GROUP: {scene_number} of {total_scenes}\n"
+            f"CANVAS START: {canvas_start:.3f}s\n"
+            f"CANVAS DURATION: {canvas_duration:.3f}s\n"
+            f"BEATS IN THIS SCENE: {len(beat_group)}\n"
+            f"VIDEO TITLE: {title}\n"
+            f"TOPIC: {topic}\n\n"
+            f"=== BEATS ===\n{beats_summary}\n\n"
+            f"=== WORD TIMESTAMPS ===\n{word_timestamps}\n\n"
+            "Design the layout JSON for this multi-beat scene. "
+            "Use beat IDs b01, b02, b03 etc. and prefix all element IDs with the beat number."
         )
         if director_instruction:
-            user_prompt += (
-                "\n\n=== DIRECTOR OVERRIDE FOR THIS REGENERATION ===\n"
+            creative_user_prompt += (
+                "\n\n=== DIRECTOR OVERRIDE ===\n"
                 f"{director_instruction}\n"
-                "Honor this direction while preserving narration timing, safety rules, output markers, "
-                "and the established design system."
+                "Honor this direction while preserving beat namespacing and the ID contract."
             )
 
-        word_count = len(re.findall(r"\b[\w']+\b", paragraph["text"]))
         _log(
-            f"{scene_id} ({scene_number}/{total_scenes}): calling model "
-            f"start={paragraph['start']:.2f}s duration={paragraph['duration']:.2f}s "
-            f"paragraph={paragraph['id']} words={word_count} word_timestamps={len(word_ts)}"
+            f"{scene_id} ({scene_number}/{total_scenes}): step 1 \u2014 creative director "
+            f"beats={len(beat_group)} canvas={canvas_duration:.1f}s"
         )
-        response = call_model_text(
-            task="v3_scene_designer",
-            system=system_prompt,
-            user=user_prompt,
-            max_tokens=64000,
-        )
-        if not response:
-            raise RuntimeError(f"V3 scene designer returned no output for {scene_id}")
-        _log(f"{scene_id}: model returned {len(response):,} characters; extracting HTML and GSAP markers")
 
-        scene_html = _extract_scene_html(response)
-        scene_gsap = _extract_scene_gsap(response)
+        # STEP 1: GLM-5.2 creative director → Layout JSON
+        layout_json = call_model_json(
+            task="v3_creative_director",
+            system=creative_director_system,
+            user=creative_user_prompt,
+            max_tokens=16000,
+        )
+        if not layout_json:
+            raise RuntimeError(f"Creative director returned no output for {scene_id}")
+
+        _validate_layout_json(layout_json, scene_id)
+        _log(f"{scene_id}: step 1 complete — layout JSON has {len(layout_json.get('beats', []))} beats")
+
+        # STEP 2: Kimi K2 coder → HTML/CSS/GSAP
+        coder_user_prompt = (
+            f"Translate this Layout JSON into production HTML/CSS/GSAP code for scene {scene_id}:\n\n"
+            f"{json.dumps(layout_json, indent=2)}"
+        )
+        _log(f"{scene_id}: step 2 \u2014 Kimi K2 code generation")
+        code_response = call_model_text(
+            task="v3_scene_coder",
+            system=coder_system,
+            user=coder_user_prompt,
+            max_tokens=32000,
+        )
+        if not code_response:
+            raise RuntimeError(f"Scene coder returned no output for {scene_id}")
+
+        scene_html = _extract_scene_html(code_response)
+        scene_gsap = _extract_scene_gsap(code_response)
         if not scene_html:
-            raise RuntimeError(f"V3 scene designer did not return valid HTML for {scene_id}")
+            raise RuntimeError(f"Scene coder did not return valid HTML for {scene_id}")
         if not scene_gsap:
-            raise RuntimeError(f"V3 scene designer did not return valid GSAP for {scene_id}")
+            raise RuntimeError(f"Scene coder did not return valid GSAP for {scene_id}")
+
+        _log(
+            f"{scene_id}: step 2 complete "
+            f"(html={len(scene_html):,} chars, gsap={len(scene_gsap):,} chars)"
+        )
 
         scene = {
             "id": scene_id,
-            "paragraph_id": paragraph["id"],
-            "start": paragraph["start"],
-            "duration": paragraph["duration"],
-            "beat_label": paragraph["beat_label"],
-            "narration_text": paragraph["text"],
+            "paragraph_id": beat_group[0]["id"],
+            "beat_ids": [p["id"] for p in beat_group],
+            "start": canvas_start,
+            "duration": canvas_duration,
+            "beat_label": beat_group[0]["beat_label"],
+            "narration_text": " ".join(p["text"] for p in beat_group),
             "scene_html": scene_html,
             "scene_gsap": scene_gsap,
-            "raw_response": response,
+            "layout_json": layout_json,
+            "raw_code_response": code_response,
         }
         write_json(run_path / "v3_scenes" / f"{scene_id}.json", scene)
-        _log(
-            f"{scene_id}: saved v3_scenes/{scene_id}.json "
-            f"(html={len(scene_html):,} chars, gsap={len(scene_gsap):,} chars)"
-        )
+        _log(f"{scene_id}: saved v3_scenes/{scene_id}.json")
         return scene
 
     scenes: list[dict[str, Any] | None] = [None] * total_scenes
-    generation_jobs: list[tuple[int, dict[str, Any]]] = []
-    for index, paragraph in enumerate(paragraphs_with_timing):
-        scene_id = f"scene_{index + 1:02d}"
+    generation_jobs: list[tuple[int, list[dict[str, Any]]]] = []
+    for group_index, beat_group in enumerate(scene_groups):
+        scene_id = f"scene_{group_index + 1:02d}"
         if target_scene_id and scene_id != target_scene_id:
             if scene_id not in existing_scenes:
                 raise RuntimeError(f"Cannot preserve {scene_id}: missing from existing V3 plan")
-            scenes[index] = existing_scenes[scene_id]
+            scenes[group_index] = existing_scenes[scene_id]
             continue
-        generation_jobs.append((index, paragraph))
+        generation_jobs.append((group_index, beat_group))
 
-    workers = _scene_generation_concurrency(resolved_model.provider, resolved_model.model, len(generation_jobs))
-    _log(f"dispatching {len(generation_jobs)} scene model call(s) with concurrency={workers}")
+    # Sequential execution to leverage Z.AI context caching on the creative director system prompt
+    workers = _positive_int_env("MAV_V3_SCENE_CONCURRENCY", 1)
+    _log(f"dispatching {len(generation_jobs)} scene group(s) with concurrency={workers}")
     if workers == 1:
-        for index, paragraph in generation_jobs:
-            scenes[index] = generate_one_scene(index, paragraph)
+        for group_index, beat_group in generation_jobs:
+            scenes[group_index] = generate_scene_group(group_index, beat_group)
     else:
         with ThreadPoolExecutor(max_workers=workers) as executor:
             future_to_index = {
-                executor.submit(generate_one_scene, index, paragraph): index for index, paragraph in generation_jobs
+                executor.submit(generate_scene_group, gi, bg): gi for gi, bg in generation_jobs
             }
             try:
                 for future in as_completed(future_to_index):
@@ -285,13 +392,15 @@ def generate_v3_scenes(
 
     plan = {
         "version": "3.0",
-        "planner_mode": "v3_generative",
+        "planner_mode": "v3_two_model_pipeline",
         "run_id": input_payload["run_id"],
         "title": title,
+        "template_id": template_id,
+        "beats_per_scene": beats_per_scene,
         "duration": timing["audio_duration_seconds"],
         "scene_count": len(ordered_scenes),
         "scenes": ordered_scenes,
     }
     write_json(run_path / "scene_plan_v3.json", plan)
-    _log(f"wrote scene_plan_v3.json with {len(ordered_scenes)} scenes")
+    _log(f"wrote scene_plan_v3.json with {len(ordered_scenes)} scene groups ({beats_per_scene} beats each)")
     return plan

@@ -10,5 +10,8 @@ Rules:
 5. Translate formations and player roles into consequences.
 6. Use only supplied claim IDs when possible: grounded_research, current_target, editorial_angle.
 7. The elevenlabs_narration field must match paragraph texts after bracketed performance tags are removed.
+8. Make the script evergreen. Use absolute dates, seasons, quarters, or years for time-sensitive facts; never use date-relative phrasing such as today, now, right now, currently, recently, this week, this season, latest, at the moment, or as of.
+9. If the facts describe a completed match, write a result-grounded recap. Include the final score and decisive factual details available in the facts. Avoid future-tense preview wording such as will, could, should, set to, or must unless the facts are explicitly about an upcoming match.
+10. Keep player and manager names clean for speech. Use valid Unicode names or ASCII transliterations; never replace accented letters with symbols such as "%".
 
 Return strict JSON with title, target_duration_seconds, spoken_word_count, paragraphs, and elevenlabs_narration.

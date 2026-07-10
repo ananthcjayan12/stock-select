@@ -20,6 +20,20 @@ MAX_WORDS = 155
 MIN_PARAGRAPHS = 6
 MAX_PARAGRAPHS = 8
 TIMING_TOLERANCE_SECONDS = 0.10
+DATE_RELATIVE_LANGUAGE_PATTERNS = (
+    (re.compile(r"\btoday\b", re.IGNORECASE), "today"),
+    (re.compile(r"\bright\s+now\b", re.IGNORECASE), "right now"),
+    (re.compile(r"\bnow\b", re.IGNORECASE), "now"),
+    (re.compile(r"\bcurrently\b", re.IGNORECASE), "currently"),
+    (re.compile(r"\bat\s+the\s+moment\b", re.IGNORECASE), "at the moment"),
+    (re.compile(r"\bat\s+present\b", re.IGNORECASE), "at present"),
+    (re.compile(r"\bthese\s+days\b", re.IGNORECASE), "these days"),
+    (re.compile(r"\bthis\s+(week|month|year|season)\b", re.IGNORECASE), "this week/month/year/season"),
+    (re.compile(r"\brecent(?:ly)?\b", re.IGNORECASE), "recent/recently"),
+    (re.compile(r"\blatest\b", re.IGNORECASE), "latest"),
+    (re.compile(r"\bas\s+of\b", re.IGNORECASE), "as of"),
+)
+DAMAGED_WORD_PATTERN = re.compile(r"\b[A-Za-z]+%[A-Za-z]+\b")
 
 FORBIDDEN_PLANNER_KEYS = {
     "svg",
@@ -181,6 +195,19 @@ def spoken_word_count(text: str) -> int:
     return len(re.findall(r"\b[\w']+\b", strip_performance_tags(text)))
 
 
+def date_relative_phrases(text: str) -> list[str]:
+    found: list[str] = []
+    plain = normalize_text(text)
+    for pattern, label in DATE_RELATIVE_LANGUAGE_PATTERNS:
+        if pattern.search(plain):
+            found.append(label)
+    return found
+
+
+def damaged_words(text: str) -> list[str]:
+    return sorted(set(DAMAGED_WORD_PATTERN.findall(text)))
+
+
 def check_forbidden_keys(value: Any, path: str = "$") -> list[Violation]:
     violations: list[Violation] = []
     if isinstance(value, dict):
@@ -254,6 +281,25 @@ def validate_narration(narration: dict[str, Any], input_payload: dict[str, Any])
     count = spoken_word_count(" ".join(plain_parts))
     if not MIN_WORDS <= count <= MAX_WORDS:
         violations.append(Violation("NARRATION_WORD_COUNT", f"Spoken word count {count} is outside {MIN_WORDS}-{MAX_WORDS}", field="spoken_word_count"))
+    relative_phrases = date_relative_phrases(" ".join([str(narration.get("title", "")), *plain_parts]))
+    if relative_phrases:
+        phrases = ", ".join(relative_phrases)
+        violations.append(
+            Violation(
+                "NARRATION_DATE_RELATIVE_LANGUAGE",
+                f"Narration must stay evergreen; replace date-relative phrasing: {phrases}",
+                field="paragraphs.text",
+            )
+        )
+    damaged = damaged_words(" ".join(plain_parts))
+    if damaged:
+        violations.append(
+            Violation(
+                "NARRATION_DAMAGED_WORD",
+                f"Narration contains symbol-damaged words; replace them with clean ASCII or Unicode text: {', '.join(damaged)}",
+                field="paragraphs.text",
+            )
+        )
     eleven = normalize_text(str(narration.get("elevenlabs_narration", ""))).lower()
     plain = normalize_text(" ".join(plain_parts)).lower()
     if plain and eleven and plain != eleven:

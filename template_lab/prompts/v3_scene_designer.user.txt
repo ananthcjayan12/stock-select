@@ -26,4 +26,4 @@ Supporting text (uppercase label): {support_text}
 === DESIGN SYSTEM ===
 Use the design system from the system prompt. Do not restate it here.
 
-Generate the scene HTML, CSS, and GSAP animation now.
+Generate the scene HTML, CSS, and GSAP animation.

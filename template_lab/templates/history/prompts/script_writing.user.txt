@@ -5,4 +5,36 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph for a historical documentary. Return strict JSON only.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium historical documentary YouTube explainer. The script must sound like a professional narrator guiding the viewer through decisions, consequences, and human stakes.
+
+Audience:
+Write for curious viewers who want history to feel vivid and meaningful without becoming melodrama or textbook summary.
+
+History translation guide:
+- date -> turning point, deadline, escalation, or consequence
+- document, quote, law, treaty, or artifact -> evidence that changes what the viewer understands
+- leader, group, or institution -> incentive, fear, ambition, constraint, or mistake
+- battle, protest, migration, discovery, or crisis -> lived human pressure
+- map, border, empire, or trade route -> power relationship and consequence
+- aftermath -> what changed, who paid the cost, and why the event still matters
+
+Narration craft requirements:
+1. First paragraph: open with a concrete historical paradox, decision, date, object, or human consequence.
+2. Every paragraph must turn a supplied fact into a motive, turning point, consequence, or modern echo.
+3. Use narrative transportation: scene-setting, stakes, contrast, suspense, and cause-and-effect.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid textbook voice, academic filler, vague drama, and robotic transitions.
+6. Use vivid but supportable language. Do not invent motives, quotes, casualty figures, dialogue, dates, or moral certainty.
+7. Final paragraph: close with a lasting consequence or interpretive lens, not a generic summary.
+
+Grounding and format:
+- Use only supplied claim IDs from the pipeline fact handles.
+- Do not introduce any specific number, date, person, place, quote, document, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates or timeless phrasing. Avoid date-relative language.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
+Return strict JSON only.

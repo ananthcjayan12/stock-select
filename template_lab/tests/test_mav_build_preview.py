@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from mav_build_preview import _audio_src_for_run as audio_src_for_v2_run
 from mav_build_preview import _sync_action_times_to_audio
 from mav_build_preview_v3 import _audio_src_for_run as audio_src_for_v3_run
+from mav_build_preview_v3 import _scene_section as v3_scene_section
 
 
 class MavBuildPreviewTest(unittest.TestCase):
@@ -20,6 +21,21 @@ class MavBuildPreviewTest(unittest.TestCase):
 
         self.assertEqual(audio_src_for_v2_run(run_path), "../voiceover.mp3")
         self.assertEqual(audio_src_for_v3_run(run_path), "../voiceover.mp3")
+
+    def test_v3_scene_section_injects_content_inside_shell_wrapper(self) -> None:
+        html = v3_scene_section(
+            {
+                "id": "scene_01",
+                "start": 0,
+                "duration": 4,
+                "scene_html": '<div id="b01_card">Text</div><style>#b01_card{color:var(--ink);}</style>',
+            }
+        )
+
+        self.assertIn('<div class="camera">', html)
+        self.assertIn('<div class="v3-scene-content">', html)
+        self.assertLess(html.index('<div class="camera">'), html.index('<div class="v3-scene-content">'))
+        self.assertLess(html.index('<div class="v3-scene-content">'), html.index('id="b01_card"'))
 
     def test_sync_action_times_waits_for_spoken_cue(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

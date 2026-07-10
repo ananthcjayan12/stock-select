@@ -53,8 +53,7 @@
       "env_var": "MAV_SCENE_ARCHITECT_MODEL",
       "prompt_files": [
         "scene_architect.system.txt",
-        "scene_architect.user.txt",
-        "vox_reference_rules.txt"
+        "scene_architect.user.txt"
       ],
       "used_in": "scripts/mav_plan.py plan_choreography_scenes phase 1",
       "output_artifact": "scene_outline.json",
@@ -139,6 +138,60 @@
       "used_in": "scripts/mav_plan_v3.py generate_v3_scenes",
       "output_artifact": "scene_plan_v3.json",
       "rerun_from_step": 5
+    },
+    "v3_creative_director": {
+      "provider": "zai",
+      "model": "glm-5.2",
+      "provider_models": {
+        "zai": "glm-5.2",
+        "anthropic": "claude-opus-4-8"
+      },
+      "reasoning_effort": "medium",
+      "effort": "medium",
+      "max_tokens": 16000,
+      "provider_env_var": "MAV_V3_CREATIVE_DIRECTOR_PROVIDER",
+      "env_var": "MAV_V3_CREATIVE_DIRECTOR_MODEL",
+      "prompt_files": [
+        "v3_creative_director.system.txt"
+      ],
+      "used_in": "scripts/mav_plan_v3.py generate_v3_scenes step 1",
+      "output_artifact": "layout_json (in-memory)",
+      "notes": "GLM-5.2 on medium reasoning: outputs compact Layout JSON only, no HTML or GSAP code."
+    },
+    "v3_scene_coder": {
+      "provider": "moonshot",
+      "model": "kimi-k2.7-code",
+      "provider_models": {
+        "moonshot": "kimi-k2.7-code",
+        "gemini": "gemini-3.5-flash",
+        "anthropic": "claude-sonnet-5"
+      },
+      "max_tokens": 32000,
+      "provider_env_var": "MAV_V3_SCENE_CODER_PROVIDER",
+      "env_var": "MAV_V3_SCENE_CODER_MODEL",
+      "prompt_files": [
+        "v3_scene_coder.system.txt"
+      ],
+      "used_in": "scripts/mav_plan_v3.py generate_v3_scenes step 2",
+      "output_artifact": "scene_plan_v3.json",
+      "notes": "Kimi K2.7 Code (Moonshot AI): translates Layout JSON from v3_creative_director into production HTML/CSS/GSAP. No reasoning tokens; pure code generation. ~Rs 0.50 per scene group."
+    },
+    "v3_beat_patch": {
+      "provider": "moonshot",
+      "model": "kimi-k2.7-code",
+      "provider_models": {
+        "moonshot": "kimi-k2.7-code",
+        "zai": "glm-5.2"
+      },
+      "max_tokens": 16000,
+      "provider_env_var": "MAV_V3_BEAT_PATCH_PROVIDER",
+      "env_var": "MAV_V3_BEAT_PATCH_MODEL",
+      "prompt_files": [
+        "v3_beat_patch.system.txt"
+      ],
+      "used_in": "scripts/mav_plan_v3.py apply_beat_patch",
+      "output_artifact": "v3_scenes/scene_XX.json (beat-patched)",
+      "notes": "Surgical single-beat patch. Only rewrites b0N_ prefixed elements and GSAP within the target beat time window. ~Rs 3-5 per patch."
     }
   }
 }

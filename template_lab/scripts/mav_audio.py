@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from mav_models import load_env
+from mav_costs import record_audio_usage, record_model_usage
 from mav_schema import normalize_text, spoken_word_count, write_json
 
 ELEVENLABS_AUDIO_PROVIDER = "elevenlabs"
@@ -178,6 +179,25 @@ def _extract_gemini_audio_bytes(response: Any) -> bytes:
     raise RuntimeError(f"Gemini TTS returned no inline audio data; finish_reasons={finish_reasons}")
 
 
+def _gemini_tts_usage(response: Any) -> dict[str, Any]:
+    usage = getattr(response, "usage_metadata", None) or getattr(response, "usageMetadata", None)
+    if usage is None:
+        return {}
+    payload: dict[str, Any] = {}
+    for source, target in (
+        ("prompt_token_count", "prompt_token_count"),
+        ("candidates_token_count", "candidates_token_count"),
+        ("total_token_count", "total_token_count"),
+        ("cached_content_token_count", "cached_content_token_count"),
+    ):
+        value = getattr(usage, source, None)
+        if value is not None:
+            payload[target] = value
+    if isinstance(usage, dict):
+        payload.update(usage)
+    return payload
+
+
 def _write_wave_file(path: Path, pcm: bytes) -> None:
     if pcm.startswith(b"RIFF"):
         path.write_bytes(pcm)
@@ -234,7 +254,17 @@ def _call_gemini_tts(text: str, config: AudioProviderConfig) -> bytes:
             speech_config=speech_config,
         ),
     )
-    return _extract_gemini_audio_bytes(response)
+    audio_bytes = _extract_gemini_audio_bytes(response)
+    usage = _gemini_tts_usage(response)
+    if usage:
+        record_model_usage(
+            task="audio_generation",
+            provider=GEMINI_AUDIO_PROVIDER,
+            model=config.model_id,
+            usage=usage,
+            response_id=None,
+        )
+    return audio_bytes
 
 
 def generate_audio(
@@ -308,6 +338,14 @@ def generate_audio(
         "has_alignment": bool(alignment_payload),
         "chunks": [{"id": "chunk_001", "path": "audio_chunks/chunk_001.txt", "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}],
     }
+    if provider != GEMINI_AUDIO_PROVIDER or reused:
+        record_audio_usage(
+            provider=provider,
+            model=config.model_id,
+            voice_id=config.voice_id,
+            text=text,
+            cache_reused=reused,
+        )
     write_json(run_path / "audio_generation.json", report)
     return report
 

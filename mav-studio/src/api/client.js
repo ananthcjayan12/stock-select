@@ -60,6 +60,22 @@ export const api = {
       body: JSON.stringify(payload)
     });
   },
+  async stopRun(runId) {
+    return request(`/api/runs/${runId}/stop`, {
+      method: "POST"
+    });
+  },
+  async deleteRun(runId) {
+    return request(`/api/runs/${runId}`, {
+      method: "DELETE"
+    });
+  },
+  async saveRunSettings(runId, settings) {
+    return request(`/api/runs/${runId}/settings`, {
+      method: "PUT",
+      body: JSON.stringify({ settings })
+    });
+  },
   async regenerateScene(runId, sceneId, payload) {
     return request(`/api/runs/${runId}/scenes/${sceneId}/regenerate`, {
       method: "POST",

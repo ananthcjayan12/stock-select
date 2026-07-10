@@ -9,11 +9,16 @@
     "primary": "google_news",
     "bonus": [],
     "google_news_queries": [
-      "football tactical analysis",
-      "Premier League tactical analysis",
-      "Champions League tactical analysis",
-      "football transfer tactical fit",
-      "football match preview tactics"
+      "2026 FIFA World Cup news",
+      "FIFA World Cup 2026 results",
+      "World Cup 2026 standings",
+      "World Cup 2026 schedule",
+      "soccer football breaking news",
+      "Premier League news",
+      "Champions League news",
+      "football transfer news",
+      "football injury news",
+      "football match result"
     ],
     "needs_custom_harvester": false
   },
@@ -27,5 +32,12 @@
   "default_tone": "tactical football documentary",
   "prompt_overrides": {
     "prompt_dir": "prompts"
+  },
+  "visual_identity": {
+    "persona": "high-energy football tactics analyst for a broadcast documentary",
+    "composition_style": "tactical broadcast — pitch diagrams, formation grids, pressure maps on dark canvas",
+    "motion_style": "formation dots slide into position, passing lanes draw as lines, pressure zones expand outward, stat counters flash, scoreboard strips drop in from top",
+    "required_elements": ["pitch_diagram", "formation_dots", "passing_lanes", "pressure_zone", "stat_counter", "scoreboard_strip", "player_role_card"],
+    "forbidden_elements": ["archival_grid", "evidence_board", "film_grain_reference", "paper_drop_card", "rubber_stamp", "cartographic_map", "compass_rose", "financial_chart", "candlestick"]
   }
 }

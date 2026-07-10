@@ -9,6 +9,7 @@ MAV Studio is a React + FastAPI control surface for the existing MAV video pipel
 - `discovery.py`: standalone discovery engine for stocks, history, products, cars, geography, and football.
 - `template_lab/templates/`: six template configs, prompt overrides, and animated HTML previews.
 - `MAV_PROMPT_DIR` support in `template_lab/prompts/__init__.py`.
+- Non-stock Studio runs harvest Gemini Google Search-grounded facts before script generation when paid APIs are confirmed and no real grounded facts are supplied.
 
 ## Setup
 
@@ -58,6 +59,10 @@ ELEVENLABS_API_KEY=...
 V3 scene generation uses Z.AI GLM 5.2 by default, even when narration and audio use Gemini. Full scene batches run concurrently with `MAV_V3_SCENE_CONCURRENCY=4` by default; set that variable higher or lower if needed.
 
 Football discovery uses Google News RSS with tactical-analysis queries such as `football tactical analysis`, `Premier League tactical analysis`, and `football transfer tactical fit`. Results are filtered away from NFL/American-football collisions and scored toward formations, tactical previews, transfer fit, squads, and major competitions.
+
+When a Gemini key is configured and paid APIs are confirmed, non-stock template research uses Gemini Google Search grounding through the discovery research endpoint. The resulting fact bundle is fed into script outline and script writing so product, car, history, geography, and football videos are based on source-backed, up-to-date context instead of model memory alone.
+
+Generated scripts are treated as evergreen video assets. Research prompts ask for absolute dates or seasons for time-sensitive facts, and narration validation rejects date-relative language before audio generation.
 
 The Studio settings panel can set the TTS voice and per-step model map before creating a run. Those settings are saved on the run and are reused for reruns/regeneration:
 

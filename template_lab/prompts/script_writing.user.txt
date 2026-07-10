@@ -5,7 +5,37 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph. Total spoken words: 120-150. Each paragraph: 16-25 words.
-Write it like a compressed Think School business case study, not a market update.
-Use only these claim_ids unless the skeleton requires otherwise: raw_numbers, grounded_research, current_target.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium stocks or business-catalyst YouTube explainer. The script must feel like a compressed Think School-style business case study, not a market update or financial-news recap.
+
+Audience:
+Write for retail viewers who want the business logic, catalyst, risk, and watch signal without financial advice.
+
+Business translation guide:
+- stock price, valuation, revenue, margin, cash flow, or guidance -> what pressure it creates for the business story
+- catalyst -> why the market is paying attention and what could change
+- lawsuit, regulation, supply issue, competition, or macro risk -> the crack in the thesis
+- management decision -> incentive, constraint, or strategic bet
+- retail attention -> fear, greed, FOMO, uncertainty, or patience
+- watch signal -> the concrete metric, event, filing, court date, quarter, or operational clue to track
+
+Narration craft requirements:
+1. First paragraph: open with a business paradox, concrete analogy, or high-stakes tension. Do not start with a ticker recap.
+2. Every paragraph must turn a supplied fact into a strategic consequence.
+3. Use narrative transportation: tension, board-game logic, cause-and-effect, and viewer emotion.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid market-news filler, corporate wording, generic hype, and robotic transitions.
+6. Use vivid but supportable language. Do not invent prices, dates, filings, lawsuits, analyst views, management claims, or future certainty.
+7. Final paragraph: close with a concrete watch signal or business lesson. Do not give buy, sell, hold, or portfolio advice.
+
+Grounding and format:
+- Total spoken words: 120-150. Each paragraph: 16-25 words.
+- Use only these claim_ids unless the skeleton requires otherwise: raw_numbers, grounded_research, current_target.
+- Do not introduce any specific number, date, company, filing, metric, event, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates or timeless phrasing. Avoid date-relative language.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, no financial advice, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
 Return strict JSON only.

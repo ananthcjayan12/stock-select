@@ -6,6 +6,7 @@ import { PipelinePanel } from "./components/PipelinePanel";
 import { RunTable } from "./components/RunTable";
 import { TemplateGrid } from "./components/TemplateGrid";
 import { usePipelineStream } from "./hooks/usePipelineStream";
+import { DEFAULT_LLM_MAP, normalizeLlmMap } from "./modelOptions";
 
 const DEFAULT_SETTINGS = {
   confirmPaidApi: false,
@@ -17,13 +18,28 @@ const DEFAULT_SETTINGS = {
   elevenLabsVoiceId: "",
   elevenLabsModel: "eleven_v3",
   v3SceneConcurrency: 4,
-  llmMap: {
-    script_structure: { provider: "gemini", model: "gemini-3.1-flash-lite" },
-    script_writing: { provider: "gemini", model: "gemini-3.1-flash-lite" },
-    v3_scene_designer: { provider: "zai", model: "glm-5.2" },
-    plan_repair: { provider: "gemini", model: "gemini-3.1-flash-lite" }
-  }
+  llmMap: DEFAULT_LLM_MAP
 };
+
+function mergeSettings(settings = {}) {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    llmMap: {
+      ...DEFAULT_SETTINGS.llmMap,
+      ...normalizeLlmMap(settings.llmMap || {})
+    }
+  };
+}
+
+function loadSavedSettings() {
+  try {
+    const raw = window.localStorage.getItem("mavStudioSettings");
+    return raw ? mergeSettings(JSON.parse(raw)) : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
 
 export default function App() {
   const [templates, setTemplates] = useState([]);
@@ -33,7 +49,7 @@ export default function App() {
   const [selectedSuggestionId, setSelectedSuggestionId] = useState("");
   const [topic, setTopic] = useState("");
   const [customAngle, setCustomAngle] = useState("");
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(loadSavedSettings);
   const [activeRun, setActiveRun] = useState(null);
   const [logs, setLogs] = useState([]);
   const [streamToken, setStreamToken] = useState(0);
@@ -108,6 +124,11 @@ export default function App() {
 
   usePipelineStream(activeRunId, handleStreamEvent, streamToken);
 
+  useEffect(() => {
+    if (!activeRun?.id) return;
+    setSettings(mergeSettings(activeRun.settings || {}));
+  }, [activeRun?.id]);
+
   const selectTemplate = (template) => {
     setSelectedTemplate(template);
     setSettings((current) => ({ ...current, duration: template.default_duration || current.duration }));
@@ -128,16 +149,21 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const research = await api.research(selectedTemplate.id, topic.trim(), customAngle.trim());
+      const requestSettings = mergeSettings(settings);
+      let facts = [];
+      if (requestSettings.confirmPaidApi) {
+        const research = await api.research(selectedTemplate.id, topic.trim(), customAngle.trim());
+        facts = research.facts || [];
+      }
       const created = await api.createRun({
         template_id: selectedTemplate.id,
         topic: topic.trim(),
         custom_angle: customAngle.trim(),
         settings: {
-          ...settings,
+          ...requestSettings,
           tone: selectedTemplate.default_tone
         },
-        facts: research.facts || []
+        facts
       });
       let run = created.run;
       if (execute) {
@@ -145,7 +171,7 @@ export default function App() {
         const executed = await api.executeRun(run.id, {
           from_step: 1,
           stop_after_step: 8,
-          confirm_paid_api: settings.confirmPaidApi,
+          confirm_paid_api: requestSettings.confirmPaidApi,
           force_paid_api: false
         });
         run = executed.run;
@@ -262,6 +288,65 @@ export default function App() {
     }
   };
 
+  const stopActiveRun = async () => {
+    if (!activeRun || !runIsActive) return;
+    setBusy(true);
+    setError("");
+    try {
+      const payload = await api.stopRun(activeRun.id);
+      setActiveRun(payload.run);
+      setLogs((current) => [...current, "Stop requested from Studio."].slice(-160));
+      await refreshRuns();
+      restartRunStream();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteRun = async (run) => {
+    if (!run) return;
+    const confirmed = window.confirm(`Delete this task and its generated files?\n\n${run.topic}`);
+    if (!confirmed) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.deleteRun(run.id);
+      setRuns((current) => current.filter((item) => item.id !== run.id));
+      if (activeRun?.id === run.id) {
+        setActiveRun(null);
+        setLogs([]);
+      }
+      await refreshRuns();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    const nextSettings = mergeSettings(settings);
+    window.localStorage.setItem("mavStudioSettings", JSON.stringify(nextSettings));
+    setSettings(nextSettings);
+    if (!activeRun) return;
+    setBusy(true);
+    setError("");
+    try {
+      const payload = await api.saveRunSettings(activeRun.id, nextSettings);
+      setActiveRun(payload.run);
+      if (runIsActive) {
+        setLogs((current) => [...current, "Model/settings changes saved; later pipeline steps will use the updated mapping."].slice(-160));
+      }
+      await refreshRuns();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const systemStatus = useMemo(() => {
     if (error) return "Attention";
     if (activeRun?.status === "running" || activeRun?.status === "rendering") return "Running";
@@ -315,11 +400,13 @@ export default function App() {
             customAngle={customAngle}
             settings={settings}
             busy={busy}
+            activeRun={activeRun}
             onRefresh={() => loadDiscovery(selectedTemplate)}
             onSelectSuggestion={selectSuggestion}
             onTopicChange={setTopic}
             onAngleChange={setCustomAngle}
             onSettingsChange={setSettings}
+            onSaveSettings={saveSettings}
             onCreateRun={() => createRun({ execute: false })}
             onCreateAndRun={() => createRun({ execute: true })}
           />
@@ -334,10 +421,12 @@ export default function App() {
             onRunStep={runSingleStep}
             onRegenerateScene={regenerateScene}
             onRender={renderActiveRun}
+            onStop={stopActiveRun}
+            onDelete={deleteRun}
           />
         </div>
 
-        <RunTable runs={runs} activeRunId={activeRunId} onSelectRun={setActiveRun} />
+        <RunTable runs={runs} activeRunId={activeRunId} onSelectRun={setActiveRun} onDeleteRun={deleteRun} busy={busy} />
       </main>
     </div>
   );

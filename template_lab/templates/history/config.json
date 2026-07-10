@@ -6,9 +6,9 @@
   "color": "#b45309",
   "preview": "preview.html",
   "discovery": {
-    "primary": "wikipedia_on_this_day",
+    "primary": "google_news",
     "bonus": ["google_news"],
-    "google_news_queries": ["this day in history", "historical discovery today"],
+    "google_news_queries": ["archaeological discovery", "historical artifact discovery", "ancient DNA discovery", "historical research breakthrough", "ancient artifact discovery"],
     "needs_custom_harvester": false
   },
   "input_fields": [
@@ -21,5 +21,12 @@
   "default_tone": "dramatic historical narrative",
   "prompt_overrides": {
     "prompt_dir": "prompts"
+  },
+  "visual_identity": {
+    "persona": "Ken Burns-style historical documentary filmmaker with an eye for archival drama",
+    "composition_style": "archival evidence board — timelines anchor events, documents and photographs are physical objects, dates slam onto axes",
+    "motion_style": "slow Ken Burns pans over document surfaces, dates land on timeline axes, photograph frames drop with physical weight, handwritten annotations appear, event stamps hit with camera shake",
+    "required_elements": ["timeline_axis", "date_marker", "archival_document", "photograph_frame", "event_stamp", "handwritten_annotation", "historical_map"],
+    "forbidden_elements": ["financial_chart", "candlestick", "stock_counter", "pitch_diagram", "formation_dots", "scoreboard", "spec_card", "performance_bar", "modern_ui_card"]
   }
 }

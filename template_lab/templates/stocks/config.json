@@ -8,7 +8,7 @@
   "discovery": {
     "primary": "apewisdom_stocktwits",
     "bonus": ["yahoo", "nasdaq", "gemini_search"],
-    "google_news_queries": ["stock market catalyst today", "retail stocks trending"],
+    "google_news_queries": ["stock market breaking news", "retail stocks trending", "earnings catalyst", "analyst upgrade stock", "market mover stock"],
     "needs_custom_harvester": true
   },
   "input_fields": [

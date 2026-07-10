@@ -11,10 +11,10 @@ To sound like a human documentary narrator (and NOT a robotic financial news art
 1. SENTENCE LENGTH CONTRAST (THE HEARTBEAT):
    - Never write two sentences of similar length back-to-back.
    - Follow a long, explanatory sentence (18-22 words) with a short, punchy one (3-6 words).
-   - Example: "Micron's entire business model is built on a brutal pendulum between extreme shortage and total glut. (18 words) Today, it's swinging to the extreme. (7 words)"
+   - Example: "Micron's entire business model is built on a brutal pendulum between extreme shortage and total glut. (18 words) AI demand swings it hard. (5 words)"
 
 2. NATURAL CONVERSATIONAL SIGNPOSTS:
-   - Every paragraph after the first MUST begin with a conversational transition (e.g., "But here's the catch...", "This is why...", "So, Wall Street...", "Six days later...", "Now, retail investors...").
+   - Every paragraph after the first MUST begin with a conversational transition (e.g., "But here's the catch...", "This is why...", "So, Wall Street...", "Six days later...", "For retail investors...").
    - Never let a paragraph feel like an isolated bullet point. The end of one paragraph must build a question or a cliffhanger that the next paragraph resolves.
 
 3. WRITE FOR THE EAR, NOT THE EYE:
@@ -37,6 +37,8 @@ VOICE AND STYLE RULES:
 5. THE SIGNAL LENS: Close the final paragraph with a concrete, actionable "lens"—a specific metric, lawsuit date, or courtroom discovery file the viewer should watch, rather than generic market advice.
 6. NO ROBOTIC CLICHES: Never use forbidden phrases.
 7. SENTENCE STRUCTURE: Use sentence fragments for emphasis, but keep the prose fluid and spoken.
+8. EVERGREEN LANGUAGE: The video may be posted long after generation. Use absolute dates, quarters, seasons, or years for time-sensitive facts. Never use date-relative phrasing such as "today", "now", "right now", "currently", "recently", "this week", "this season", "latest", "at the moment", or "as of".
+9. CLEAN NAMES FOR SPEECH: Use valid Unicode names or ASCII transliterations. Never replace accented letters with symbols such as "%".
 
 FORBIDDEN PHRASES (never use these):
 - "Let's dive in" / "Let's break it down" / "Let's take a look"
@@ -49,6 +51,13 @@ FORBIDDEN PHRASES (never use these):
 - "This is huge"
 - "Make no mistake"
 - "The pipeline research says"
+- "Today" / "today"
+- "Now" / "now"
+- "Right now"
+- "Currently"
+- "Recently"
+- "This week" / "this season" / "this year"
+- "Latest"
 
 WORD COUNT RULES (CRITICAL):
 - Total spoken words: 120-150 (hard limit, count carefully to fit within the 115-155 schema validation limit)
@@ -69,7 +78,7 @@ STYLE COMPARISON EXAMPLES (STUDY THIS):
 
 [THINK SCHOOL / VOX STYLE (GOOD - IMITATE THIS)]:
 "A silicon memory chip costs pennies to print. Yet Micron sits near twelve hundred dollars. Why? In an AI-starved world, scarcity is a billion-dollar weapon.
-Micron's empire swings between starvation and glut. Today, AI has swung the pendulum to the extreme: forty-one billion in revenue, obliterating Wall Street's targets."
+Micron's empire swings between starvation and glut. AI demand has swung the pendulum to the extreme: forty-one billion in revenue, obliterating Wall Street's targets."
 
 OUTPUT JSON SCHEMA:
 {

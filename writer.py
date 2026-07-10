@@ -58,13 +58,26 @@ BANNED_OUTPUT_PATTERNS = (
     "*",
     "•",
 )
+DATE_RELATIVE_OUTPUT_PATTERNS = (
+    r"\btoday\b",
+    r"\bright\s+now\b",
+    r"\bnow\b",
+    r"\bcurrently\b",
+    r"\bat\s+the\s+moment\b",
+    r"\bat\s+present\b",
+    r"\bthese\s+days\b",
+    r"\bthis\s+(week|month|year|season)\b",
+    r"\brecent(?:ly)?\b",
+    r"\blatest\b",
+    r"\bas\s+of\b",
+)
 
 # ── Narrative mode system ─────────────────────────────────────────────────────
 
 NARRATIVE_MODES: Dict[str, str] = {
     "bull_breakout": (
         "Frame this as a strategic masterstroke. The company saw something the market "
-        "missed, made a calculated move, and is now defending or expanding an industry "
+        "missed, made a calculated move, and is defending or expanding an industry "
         "moat. Build toward inevitability."
     ),
     "bear_pressure": (
@@ -75,14 +88,14 @@ NARRATIVE_MODES: Dict[str, str] = {
     ),
     "turnaround": (
         "Frame this as a phoenix story. The company was written off, or came dangerously "
-        "close to irrelevance, and is now executing a calculated reinvention. The catalyst "
+        "close to irrelevance, and is executing a calculated reinvention. The catalyst "
         "is the proof point that the transformation is real and the market has not yet "
         "fully priced it in."
     ),
     "sector_wave": (
         "Use this company as a lens into a seismic industry shift. The real story is the "
         "structural change reshaping the entire sector. This company is the most visible "
-        "and instructive expression of that shift today."
+        "and instructive expression of that shift."
     ),
 }
 
@@ -93,15 +106,15 @@ HOOK_STYLES: Dict[str, str] = {
     ),
     "bear_pressure": (
         "Open by describing the worst-case scenario for this company in vivid terms, "
-        "then pull back to reveal the exact crack forming in the foundation right now."
+        "then pull back to reveal the exact crack forming in the foundation."
     ),
     "turnaround": (
-        "Open by painting the darkest recent moment for this company — when everyone "
+        "Open by painting the darkest documented moment for this company — when everyone "
         "had written it off — then pivot hard to the signal that changes everything."
     ),
     "sector_wave": (
         "Open with a surprising historical fact about how this industry used to operate, "
-        "then contrast it brutally with the structural disruption happening right now."
+        "then contrast it brutally with the structural disruption reshaping the market."
     ),
 }
 
@@ -236,7 +249,7 @@ First, open with a powerful hook. {hook_instruction} Do not greet the audience. 
 
 Second, take the viewer back in time and explain how the industry traditionally operated. Show the hidden structural vulnerability or overlooked advantage that competitors ignored for years.
 
-Third, introduce today's real-time catalyst news as the critical inflection point in the story. Treat it according to the narrative mode instruction above.
+Third, introduce the source-backed catalyst as the critical inflection point in the story. Treat it according to the narrative mode instruction above. Keep the narration evergreen: use exact dates, quarters, seasons, or years for time-sensitive facts, and never use date-relative wording such as today, now, currently, recently, this week, this season, latest, at the moment, or as of.
 
 Fourth, weave the valuation and fundamentals into the story as plot elements, never as a list. Explain market capitalization, P/E ratios, margins, return on equity, revenue growth, free cash flow, and debt as clues in the business case study. If a 52-week high or price percentage is available, use it to frame where the stock stands relative to its potential or its risk.
 
@@ -287,7 +300,7 @@ Structured Yahoo Finance fundamentals:
 Grounded catalyst research:
 {grounded_research}
 
-Now write the finished spoken narration as one continuous documentary script in the {mode.replace("_", " ")} style.
+Write the finished spoken narration as one continuous documentary script in the {mode.replace("_", " ")} style.
 """.strip()
 
 
@@ -303,6 +316,10 @@ def validate_narration_text(text: str) -> str:
     for pattern in BANNED_OUTPUT_PATTERNS:
         if pattern in text:
             logging.critical("Narration contains banned formatting marker: %s", pattern)
+            sys.exit(1)
+    for pattern in DATE_RELATIVE_OUTPUT_PATTERNS:
+        if re.search(pattern, text, flags=re.IGNORECASE):
+            logging.critical("Narration contains date-relative language and is not evergreen: %s", pattern)
             sys.exit(1)
 
     # Require at least 6 ElevenLabs performance tags for a 7-9 min script.

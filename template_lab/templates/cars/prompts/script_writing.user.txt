@@ -5,4 +5,36 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph for an automotive explainer. Return strict JSON only.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium automotive YouTube explainer. The script must feel like a professional narrator wrote it for the ear: cinematic, clear, grounded, and impossible to confuse with generic car marketing.
+
+Audience:
+Write for curious car viewers who want the real ownership and driving tradeoff, not a spec-sheet recap.
+
+Automotive translation guide:
+- horsepower, torque, redline -> what the driver feels through the throttle, steering, braking, and gear changes
+- price -> who gets access to the experience, and what compromise that price implies
+- range, fuel economy, charging, or tank size -> daily-life confidence or friction
+- drivetrain, chassis, weight, suspension, and tires -> how the car behaves on a road
+- design and cabin choices -> identity, usability, comfort, or sacrifice
+- rivals -> the buyer dilemma, not a leaderboard
+
+Narration craft requirements:
+1. First paragraph: open with a sharp paradox, question, or tension. Do not start with a generic intro.
+2. Every paragraph must convert at least one supplied fact into a driver consequence.
+3. Use narrative transportation: concrete sensory language, tension, cause-and-effect, and emotional stakes.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid corporate wording, ad copy, filler, and robotic transitions.
+6. Use vivid but supportable language. Do not add unsupported superlatives, competitor claims, safety claims, resale claims, or performance claims.
+7. Final paragraph: close with a memorable verdict lens, not a sales pitch or generic summary.
+
+Grounding and format:
+- Use only supplied claim IDs from the pipeline fact handles.
+- Do not introduce any specific number, feature, measurement, date, competitor, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates or timeless phrasing. Avoid date-relative language.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
+Return strict JSON only.

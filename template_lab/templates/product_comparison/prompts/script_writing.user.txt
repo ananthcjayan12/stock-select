@@ -5,4 +5,36 @@ Topic: {topic}
 Tone: {tone}
 Target duration: {target_duration} seconds
 
-Expand each beat into one spoken paragraph for a product comparison video. Return strict JSON only.
+Pipeline fact handles:
+{fact_lines}
+
+Mission:
+Expand each beat into one spoken paragraph for a premium product comparison YouTube video. The script must feel like a sharp buyer guide: useful, skeptical, concrete, and never like an ad.
+
+Audience:
+Write for viewers trying to make a purchase decision or understand a product tradeoff quickly.
+
+Product translation guide:
+- price -> who the product is for and what compromise the buyer accepts
+- specs -> lived benefit, limitation, or workflow impact
+- performance numbers -> time saved, friction removed, quality gained, or battery spent
+- design, size, materials, or ports -> daily usability and ownership annoyance or delight
+- ecosystem, software, warranty, or support -> lock-in, risk, convenience, or long-term value
+- rivals -> buyer dilemma, not a scoreboard
+
+Narration craft requirements:
+1. First paragraph: open with the buyer dilemma, hidden compromise, or surprising tradeoff.
+2. Every paragraph must turn a supplied fact into a purchase consequence.
+3. Use narrative transportation: real-use scenarios, tension, stakes, and cause-and-effect.
+4. Keep each paragraph connected. After the hook, each paragraph should answer the previous tension or sharpen the next one.
+5. Use spoken, conversational phrasing. Avoid ad copy, generic review cliches, filler, and robotic transitions.
+6. Use vivid but supportable language. Do not invent benchmarks, prices, release dates, defects, durability claims, or winner labels.
+7. Final paragraph: close with a clear buyer verdict lens, not a generic summary.
+
+Grounding and format:
+- Use only supplied claim IDs from the pipeline fact handles.
+- Do not introduce any specific number, feature, price, date, product, competitor, benchmark, or causal claim unless it appears in the supplied facts.
+- Keep the narration evergreen with absolute dates or timeless phrasing. Avoid date-relative language.
+- Before returning JSON, silently check paragraph count, total word count, per-paragraph length, claim IDs, evergreen language, and that elevenlabs_narration exactly matches the paragraph texts after tag removal.
+
+Return strict JSON only.

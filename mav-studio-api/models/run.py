@@ -6,7 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-RunStatus = Literal["created", "queued", "running", "completed", "failed", "rendering"]
+RunStatus = Literal["created", "queued", "running", "completed", "failed", "rendering", "stopped"]
 
 
 class RunCreate(BaseModel):
@@ -29,6 +29,10 @@ class RunExecuteRequest(BaseModel):
 class NarrationUpdate(BaseModel):
     title: str | None = None
     paragraphs: list[dict[str, Any]]
+
+
+class RunSettingsUpdate(BaseModel):
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class RunRecord(BaseModel):
